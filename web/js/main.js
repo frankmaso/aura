@@ -12,7 +12,7 @@ import {FX} from './fx.js';
 import {Player,TECNICHE} from './poteri.js';
 import {Fighter,Struggle,AVVERSARI} from './nemici.js';
 import * as Mano from './mano.js';
-const VERSIONE='0.2.2';
+const VERSIONE='0.2.3';
 const isTouch=matchMedia('(pointer:coarse)').matches;
 
 /* ---------------- renderer ---------------- */
@@ -123,7 +123,7 @@ let warnT=0;function warn(t,d){$('#warn').textContent='⚠ '+t;$('#warn').classL
 const best=store.get('best',{});
 const MODES={
   demo:{key:'demo',name:'Canyon libero',start(){player.infinite=infOn;$('#side').classList.add('on');$('#hpbar').style.visibility='hidden';
-      G.timers.push({t:.3,fn:()=>banner('Canyon libero',G.input==='hand'?'Mani a coppa davanti a te, poi aprile e spingile avanti':'Tieni premuto il tasto sinistro, poi rilascia',3.5)})},
+      G.timers.push({t:.3,fn:()=>banner('Canyon libero',G.input==='hand'?'Mani a coppa quasi a toccarsi, poi aprile e spingile avanti':'Tieni premuto il tasto sinistro, poi rilascia',3.5)})},
     update(){$('#mstat').textContent=`Distruzione ${Math.round(world.pct()*100)}% · tecniche ${[...player.used].filter(k=>ORDER.includes(k)).length}/${ORDER.length}`;
       const p=Math.round(world.pct()*100);if(p>=(this.next||25)&&p<100){banner(p+'% del canyon distrutto','',1.6,'#ffd27a');this.next=(this.next||25)+25}
       // suggerimento: dopo qualche secondo fermo, il gesto di una tecnica non ancora provata

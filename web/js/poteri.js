@@ -6,11 +6,11 @@ import {sfx} from './audio.js';
 import {Beam,Bolts} from './fx.js';
 
 export const TECNICHE={
-  onda:{nome:'Onda Primaria',gesto:'Mani unite a coppa davanti a te (ben visibili) per caricare, poi aprile e spingile avanti'},
+  onda:{nome:'Onda Primaria',gesto:'Mani a coppa molto vicine, quasi a toccarsi, davanti a te: carichi. Poi aprile e spingile avanti'},
   colpo:{nome:'Colpo Rapido',gesto:'Chiudi il pugno: nella mano si accende il colpo. Apri la mano: parte'},
   raffica:{nome:'Raffica',gesto:'Colpi rapidi alternando le due mani: sinistra, destra, sinistra, destra'},
   disco:{nome:'Disco Tagliente',gesto:'Pugno con l\'indice verso l\'alto: sopra il dito si forma il disco. Spingi la mano avanti per lanciarlo'},
-  sfera:{nome:'Sfera Titanica',gesto:'Mani aperte sopra la testa, vicine fino a toccarsi: la sfera cresce. Abbassale di scatto e si schianta sul bersaglio'},
+  sfera:{nome:'Sfera Titanica',gesto:'Mani aperte sopra la testa, ben distanziate: la sfera cresce. Abbassale di scatto e si schianta sul bersaglio'},
   guardia:{nome:'Guardia',gesto:'Due pugni vicini davanti al viso: para i colpi nemici'},
   carica:{nome:'Aura!',gesto:'Due pugni lontani, ai fianchi: sprigioni l\'aura del tuo colore e ricarichi l\'energia'}};
 

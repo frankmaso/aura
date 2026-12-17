@@ -63,8 +63,8 @@ export const Calib={active:false,step:0,n:0,S:[[],[],[]],done:null,
   end(msg){this.active=false;$('#calib').classList.remove('on');const d=this.done;this.done=null;if(d)d(msg)}};
 
 /* ---------- riconoscitore delle pose energetiche ----------
-   Pose a due mani:  coppa (mani unite a coppa: carica l'onda) · spinta (mani unite, palmi aperti avanti: rilascio)
-                     sfera (mani aperte sopra la testa, vicine fino a toccarsi) · guardia (due pugni vicini) · carica (due pugni lontani)
+   Pose a due mani:  coppa (mani a coppa quasi a toccarsi: carica l'onda) · spinta (mani unite, palmi aperti avanti: rilascio)
+                     sfera (mani aperte sopra la testa, ben distanziate) · guardia (due pugni vicini) · carica (due pugni lontani)
    Mano singola:     colpo (pugno = colpo pronto, poi mano aperta = parte)
                      disco (pugno con l'indice verso l'alto: il disco si forma; mano spinta avanti = lancio)
    Eventi: colpo · lancio (disco) · schianto (mani abbassate di scatto dopo la sfera) */
@@ -76,18 +76,18 @@ function rawPose(hs,now){
   if(hs.length<2)return hs.length?'libera':'nessuna';
   const [a,b]=hs,s=(a.size+b.size)/2,d=Math.hypot((a.cx-b.cx)*a.asp,a.cy-b.cy)/s,sa=a.st,sb=b.st;
   const open=h=>h.st==='open',fist=h=>h.st==='fist',my=(a.cy+b.cy)/2;
-  // L'ALTEZZA separa le due tecniche: mani in alto = Sfera Titanica, all'altezza del petto o sotto = Onda.
-  // Sfera: mani aperte sopra la testa, vicine fino a toccarsi (una volta partita si tollera un po' di più)
+  // LA DISTANZA tra le mani separa le due tecniche (in mezzo non succede niente):
+  //  Sfera Titanica: mani aperte sopra la testa, BEN DISTANZIATE
+  //  Onda Primaria:  coppa con le mani MOLTO VICINE, quasi a toccarsi
   // l'onda già partita si guida anche alzando le mani: resta spinta
   if(I.pose==='spinta'&&a.st==='open'&&b.st==='open'&&d<3.6&&(a.nz+b.nz)/2>.45)return'spinta';
   const inS=I.pose==='sfera',high=inS?my<.46:a.cy<.4&&b.cy<.4;
-  if(high&&!fist(a)&&!fist(b)&&(open(a)||open(b))&&d<(inS?3.8:2.8))return'sfera';
+  if(high&&!fist(a)&&!fist(b)&&(open(a)||open(b))&&d>(inS?2.6:3.4))return'sfera';
   const together=d<3.3;
   if(fist(a)&&fist(b))return together?'guardia':'carica';
   if(together){const facing=(a.nz+b.nz)/2>.55;
-    // spinta: già partita vale a ogni altezza (per guidare l'onda); la coppa solo con le mani basse
-    if(open(a)&&open(b)&&facing&&(I.pose==='spinta'||my>=.4))return'spinta';
-    if((sa!=='open'||sb!=='open'||!facing)&&my>=.4&&I.pose!=='sfera'&&now-I.sfEnd>.8)return'coppa'}
+    if(open(a)&&open(b)&&facing)return'spinta';
+    if((sa!=='open'||sb!=='open'||!facing)&&d<2.4&&I.pose!=='sfera'&&now-I.sfEnd>.8)return'coppa'}
   return'libera'}
 function processHands(res){
   const lms=res.landmarks||[],wls=res.worldLandmarks||[],now=performance.now()/1000;
