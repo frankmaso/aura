@@ -2,7 +2,9 @@
 
 Gioco 3D in prima persona: raccogli l'energia tra le mani e scatenala con i gesti davanti alla webcam
 (stesso motore di riconoscimento di Starblade: MediaPipe, calibrazione, controllo della webcam), oppure
-con mouse e tastiera. Due modalità: **Canyon libero** (demo di distruzione) e due **combattimenti**.
+con mouse e tastiera. Nel menu scegli **Canyon** o **Isole di Lyra** per l’allenamento libero e i due combattimenti.
+La scelta resta salvata nel browser. Cambiando arena si azzera la distruzione.
+Su Lyra puoi abbattere gli alberi colpendo i tronchi e aprire crateri che si riempiono d’acqua.
 
 ## Avvio in locale
 

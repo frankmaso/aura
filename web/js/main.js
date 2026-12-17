@@ -29,15 +29,22 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 addEventListener('resize',resize);resize();
 
 /* ---------------- mondo, effetti, giocatore ---------------- */
-let world=new World(scene);
+let arena=store.get('arena','canyon')==='lyra'?'lyra':'canyon';
+let world=new World(scene,arena==='lyra');
 const fx=new FX(scene,camera);
 // colore dell'energia: luce bianca al centro, contorno del colore scelto
 const COLORS=[['Rosso','#ff3a2a'],['Blu','#2f86ff'],['Giallo','#ffcc1a']];
 let color=store.get('color','#2f86ff');if(!COLORS.some(c=>c[1]===color))color='#2f86ff';document.documentElement.style.setProperty('--acc',color);
 const player=new Player(scene,camera,world,fx,color);
-const CAM0=V(0,0,0);function placeCam(){CAM0.set(0,world.hAt(0,-3.5)+1.75,-3.5)}placeCam();camera.position.copy(CAM0);
+const CAM0=V(0,0,0);function placeCam(){CAM0.set(0,world.hAt(0,-3.5)+1.75,-3.5)}
 fx.onShake=v=>{G.shake=Math.max(G.shake,v)};fx.onBoom=(s,d)=>sfx.boom(s,d);
-world.onDust=(p,r)=>{if(Math.random()<.5)fx.dust(p,r*.6)};world.onImpact=(p,r)=>{fx.dust(p,r);sfx.boom(r*.5,p.distanceTo(camera.position));G.shake=Math.max(G.shake,clamp(r*2/(p.distanceTo(camera.position)+5),0,.5))};
+function connectWorld(){
+  player.world=world;
+  world.onDust=(p,r)=>{if(Math.random()<.5)fx.dust(p,r*.6)};world.onImpact=(p,r)=>{fx.dust(p,r);sfx.boom(r*.5,p.distanceTo(camera.position));G.shake=Math.max(G.shake,clamp(r*2/(p.distanceTo(camera.position)+5),0,.5))};
+  placeCam();
+}
+connectWorld();
+camera.position.copy(CAM0);
 
 /* ---------------- HUD ---------------- */
 let msgT=0,hurtA=0;
@@ -122,10 +129,10 @@ let warnT=0;function warn(t,d){$('#warn').textContent='⚠ '+t;$('#warn').classL
 // statistiche e record
 const best=store.get('best',{});
 const MODES={
-  demo:{key:'demo',name:'Canyon libero',start(){player.infinite=infOn;$('#side').classList.add('on');$('#hpbar').style.visibility='hidden';
-      G.timers.push({t:.3,fn:()=>banner('Canyon libero',G.input==='hand'?'Mani a coppa quasi a toccarsi, poi aprile e spingile avanti':'Tieni premuto il tasto sinistro, poi rilascia',3.5)})},
+  demo:{key:'demo',get name(){return world.lyra?'Isole di Lyra':'Canyon libero'},start(){this.next=25;player.infinite=infOn;$('#side').classList.add('on');$('#hpbar').style.visibility='hidden';
+      G.timers.push({t:.3,fn:()=>banner(this.name,G.input==='hand'?'Mani a coppa quasi a toccarsi, poi aprile e spingile avanti':'Tieni premuto il tasto sinistro, poi rilascia',3.5)})},
     update(){$('#mstat').textContent=`Distruzione ${Math.round(world.pct()*100)}% · tecniche ${[...player.used].filter(k=>ORDER.includes(k)).length}/${ORDER.length}`;
-      const p=Math.round(world.pct()*100);if(p>=(this.next||25)&&p<100){banner(p+'% del canyon distrutto','',1.6,'#ffd27a');this.next=(this.next||25)+25}
+      const p=Math.round(world.pct()*100);if(p>=(this.next||25)&&p<100){banner(p+'% di distruzione','',1.6,'#ffd27a');this.next=(this.next||25)+25}
       // suggerimento: dopo qualche secondo fermo, il gesto di una tecnica non ancora provata
       const t=performance.now()/1000;if(player.mode!=='idle'||!this.hT||G.paused)this.hT=t;
       if(G.input==='hand'&&t-this.hT>9){this.hT=t;const k=ORDER.find(k=>!player.used.has(k));if(k)banner(TECNICHE[k].nome,TECNICHE[k].gesto,4.5)}},
@@ -154,12 +161,24 @@ function goMenu(){cleanup();setPause(false);G.state='menu';$('#hud').classList.r
   $('#menu').classList.add('on');$('#recDemo').textContent='';$('#recF1').textContent=best.f1!=null?`Record ${best.f1} s`:'';$('#recF2').textContent=best.f2!=null?`Record ${best.f2} s`:'';
   $('#menuNote').textContent=G.input==='hand'?'Punta una voce con la mano e tienila ferma per un secondo, oppure cliccala.':''}
 function setPause(on){on=!!on&&G.state==='play';if(on===!!G.paused)return;G.paused=on;$('#pause').classList.toggle('on',on);if(on){player.endAll()}}
-function rebuildWorld(){cleanup();world.dispose();world=new World(scene);player.world=world;world.onDust=(p,r)=>{if(Math.random()<.5)fx.dust(p,r*.6)};world.onImpact=(p,r)=>{fx.dust(p,r);sfx.boom(r*.5,p.distanceTo(camera.position))};placeCam()}
+function rebuildWorld(){cleanup();world.dispose();world=new World(scene,arena==='lyra');connectWorld()}
 $('#infBtn').onclick=()=>{infOn=!infOn;player.infinite=infOn;$('#infBtn').textContent='Energia infinita: '+(infOn?'sì':'no');$('#infBtn').setAttribute('aria-pressed',String(infOn))};
 $('#mBack').onclick=()=>{$('#menu').classList.remove('on');$('#start').classList.add('on');G.state='start'};
 $('#bMenu').onclick=goMenu;
 $('#pauseBtn').onclick=()=>setPause(true);$('#resumeBtn').onclick=()=>setPause(false);$('#pmenuBtn').onclick=()=>goMenu();$('#menuBtn').onclick=goMenu;
 // per Riprova serve la chiave dell'ultima modalità
+const arenas=document.querySelectorAll('.arenas button');
+function markArena(){
+  for(const b of arenas)b.setAttribute('aria-pressed',String(b.id===arena));
+}
+for(const b of arenas)b.onclick=()=>{
+  if(arena===b.id)return;
+  arena=b.id;
+  rebuildWorld();
+  markArena();
+  store.set('arena',arena);
+};
+markArena();
 let lastKey='demo';
 function go(k){lastKey=k;startMode(k)}
 $('#mDemo').onclick=()=>{if(world.pct()>.6)rebuildWorld();go('demo')};$('#mF1').onclick=()=>go('f1');$('#mF2').onclick=()=>go('f2');

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>Aura</title>
 <meta name="claude:search" content="Aura: gioco 3D in prima persona in cui si lanciano onde di energia, colpi e sfere luminose con i gesti delle mani davanti alla webcam, oppure con mouse e tastiera. Si distrugge un canyon desertico pieno di guglie di roccia, archi e rovine, con esplosioni, crateri e crolli, e si combatte contro due guerrieri volanti con aura, fino agli scontri tra onde. Ispirato agli anime di combattimento con onde energetiche.">
-<meta name="description" content="Aura: onde di energia, colpi e sfere guidati dalle tue mani davanti alla webcam. Distruggi il canyon e affronta due avversari.">
+<meta name="description" content="Aura: onde di energia, colpi e sfere guidati dalle tue mani davanti alla webcam. Distruggi il canyon o le isole di Lyra e affronta due avversari.">
 <meta name="theme-color" content="#120a06">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="vendor/fonts/oxanium-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -16,7 +16,8 @@
 html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 'Oxanium',system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #vid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
-.hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}.hud.on{opacity:1}
+.hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}.hud.on{opacity:1;background:linear-gradient(#071022b8,transparent 112px)}
+#msg small{width:fit-content;margin-inline:auto;padding:6px 12px;border-radius:8px;background:#071022b8}
 .bars{position:absolute;left:16px;top:14px;width:min(260px,36vw);display:grid;gap:7px}
 .bar span{font-size:13px;color:var(--dim);display:flex;justify-content:space-between;text-shadow:0 1px 4px #000}
 .bar i{display:block;height:9px;border-radius:5px;background:rgba(0,0,0,.35);overflow:hidden;border:1px solid rgba(255,255,255,.15)}
@@ -77,6 +78,11 @@ h1{margin:0;font-size:clamp(52px,10vw,110px);font-weight:800;line-height:1;lette
 input[type=range]{accent-color:#ff9a3a;width:120px}
 #err{color:#ffb4a8;max-width:640px;margin:10px auto 0;font-size:15px}
 .note{font-size:13px;color:#b49a88;margin-top:12px}
+.arenas button{min-width:130px;text-shadow:0 1px 3px #000}
+#lyra{background:linear-gradient(135deg,#133559,#107c76)}
+#canyon{background:linear-gradient(135deg,#50231b,#a34a15)}
+.arenas button[aria-pressed=true]{border-color:white;box-shadow:0 0 0 2px #fff}
+.arenas button[aria-pressed=true]::before{content:"✓ "}
 .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
 .modes button{display:block;text-align:left;padding:16px 18px;min-height:150px;font-size:14px;font-weight:400;color:var(--dim);line-height:1.4}
 .modes button b{display:block;font-size:21px;color:var(--ink);margin-bottom:4px;font-weight:800}
@@ -132,11 +138,11 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
 <div class="hc" id="hc0"></div><div class="hc" id="hc1"></div>
 <div id="cur"></div>
 <div class="btnbar" id="btnbar"><button id="pauseBtn" type="button">Pausa</button><button id="menuBtn" type="button">Menu</button></div>
-<div id="side"><button id="resetBtn" type="button">Ricrea il canyon</button><button id="infBtn" type="button" aria-pressed="true">Energia infinita: sì</button></div>
+<div id="side"><button id="resetBtn" type="button">Ricrea l’arena</button><button id="infBtn" type="button" aria-pressed="true">Energia infinita: sì</button></div>
 
 <div class="screen on" id="start"><div class="card">
   <h1>AURA</h1>
-  <p class="sub">Raccogli l'energia tra le mani e scatenala: onde, colpi e sfere guidati dai tuoi gesti davanti alla webcam. Radi al suolo il canyon, poi affronta due avversari.</p>
+  <p class="sub">Raccogli l'energia tra le mani e scatenala: onde, colpi e sfere guidati dai tuoi gesti davanti alla webcam. Esplora due arene distruttibili, poi affronta due avversari.</p>
   <div class="row"><button class="big main" id="bHand" type="button">Gioca con le mani (webcam)</button><button class="big" id="bMouse" type="button">Gioca con mouse e tastiera</button></div>
   <div id="err" role="alert"></div>
   <div class="how" id="how"></div>
@@ -149,8 +155,12 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
 </div></div>
 <div class="screen" id="menu"><div class="card">
   <h1 style="font-size:clamp(40px,7vw,72px)">AURA</h1>
+  <div class="row arenas" role="group" aria-label="Arena">
+    <button class="dwell" id="canyon" type="button">Canyon</button>
+    <button class="dwell" id="lyra" type="button">Isole di Lyra</button>
+  </div>
   <div class="modes">
-    <button class="dwell" id="mDemo" type="button"><b>Canyon libero</b>Distruggi guglie, archi di roccia e rovine. Energia infinita: prova tutte le tecniche.<em id="recDemo"></em></button>
+    <button class="dwell" id="mDemo" type="button"><b>Allenamento libero</b>Distruggi le formazioni dell’arena. Energia infinita: prova tutte le tecniche.<em id="recDemo"></em></button>
     <button class="dwell" id="mF1" type="button"><b>Combattimento 1</b>Vesk il Predone: veloce, raffiche di colpi, schiva. Usa la guardia e colpiscilo quando si ferma.<em id="recF1"></em></button>
     <button class="dwell" id="mF2" type="button"><b>Combattimento 2</b>Kragor il Colosso: onde potenti. Vinci gli scontri di onde e abbatti la sua sfera.<em id="recF2"></em></button>
   </div>
