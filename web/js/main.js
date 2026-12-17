@@ -12,7 +12,7 @@ import {FX} from './fx.js';
 import {Player,TECNICHE} from './poteri.js';
 import {Fighter,Struggle,AVVERSARI} from './nemici.js';
 import * as Mano from './mano.js';
-const VERSIONE='0.1.1';
+const VERSIONE='0.2.0';
 const isTouch=matchMedia('(pointer:coarse)').matches;
 
 /* ---------------- renderer ---------------- */
@@ -31,8 +31,9 @@ addEventListener('resize',resize);resize();
 /* ---------------- mondo, effetti, giocatore ---------------- */
 let world=new World(scene);
 const fx=new FX(scene,camera);
-const COLORS=[['Azzurro','#49b8ff'],['Oro','#ffc93a'],['Viola','#b36bff'],['Verde','#4dff8a']];
-let color=store.get('color','#49b8ff');document.documentElement.style.setProperty('--acc',color);
+// colore dell'energia: luce bianca al centro, contorno del colore scelto
+const COLORS=[['Rosso','#ff3a2a'],['Blu','#2f86ff'],['Giallo','#ffcc1a']];
+let color=store.get('color','#2f86ff');if(!COLORS.some(c=>c[1]===color))color='#2f86ff';document.documentElement.style.setProperty('--acc',color);
 const player=new Player(scene,camera,world,fx,color);
 const CAM0=V(0,0,0);function placeCam(){CAM0.set(0,world.hAt(0,-3.5)+1.75,-3.5)}placeCam();camera.position.copy(CAM0);
 fx.onShake=v=>{G.shake=Math.max(G.shake,v)};fx.onBoom=(s,d)=>sfx.boom(s,d);
@@ -46,11 +47,11 @@ const ICON={
   onda:'<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-width="2.2"><path d="M6 26c3-7 9-9 13-6M6 31c3-4 9-4 13-2" stroke="#e8d4c4"/><circle cx="25" cy="24" r="5" fill="#49b8ff" stroke="#fff"/><path d="M30 24h8" stroke="#49b8ff" stroke-width="4"/></svg>',
   colpo:'<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-width="2.2"><rect x="5" y="14" width="12" height="12" rx="4" stroke="#e8d4c4"/><path d="M19 20h5" stroke="#e8d4c4"/><path d="M26 14v-4M29 15v-5M32 16v-4" stroke="#e8d4c4"/><circle cx="33" cy="26" r="4" fill="#ffb060"/></svg>',
   raffica:'<svg viewBox="0 0 40 40"><circle cx="10" cy="28" r="3.5" fill="#ffb060"/><circle cx="20" cy="20" r="4" fill="#ffb060"/><circle cx="31" cy="12" r="4.5" fill="#ffd27a"/></svg>',
-  dito:'<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-width="2.2"><path d="M8 26h8l12-6" stroke="#e8d4c4"/><rect x="6" y="24" width="10" height="9" rx="3" stroke="#e8d4c4"/><path d="M28 20l10-5" stroke="#d9b8ff" stroke-width="2"/></svg>',
+  disco:'<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-width="2.2"><ellipse cx="20" cy="8" rx="10" ry="3.5" fill="#e6dcff" stroke="#fff" stroke-width="1.4"/><path d="M20 14v9" stroke="#e8d4c4" stroke-width="3"/><rect x="13" y="22" width="14" height="12" rx="4" stroke="#e8d4c4"/></svg>',
   sfera:'<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-width="2.2"><circle cx="20" cy="10" r="7" fill="#ffd27a" stroke="#fff"/><path d="M10 36V22l-4-6M30 36V22l4-6" stroke="#e8d4c4"/></svg>',
   guardia:'<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-width="2.2"><path d="M8 30L28 12M32 30L12 12" stroke="#e8d4c4" stroke-width="3"/><path d="M4 20a16 16 0 0 1 32 0" stroke="#7dffb0"/></svg>',
   carica:'<svg viewBox="0 0 40 40" fill="none" stroke-linecap="round" stroke-width="2.2"><rect x="3" y="22" width="9" height="9" rx="3" stroke="#e8d4c4"/><rect x="28" y="22" width="9" height="9" rx="3" stroke="#e8d4c4"/><path d="M20 30V8M14 14l6-6 6 6" stroke="#ffb060"/></svg>'};
-const ORDER=['onda','colpo','raffica','dito','sfera','guardia','carica'];
+const ORDER=['onda','colpo','raffica','disco','sfera','guardia','carica'];
 $('#how').innerHTML=ORDER.map(k=>`<div>${ICON[k]}<b>${TECNICHE[k].nome}</b>${TECNICHE[k].gesto}</div>`).join('')+'<div><svg viewBox="0 0 40 40" fill="none" stroke-width="2.2" stroke-linecap="round"><path d="M4 20h12M24 20h12" stroke="#49b8ff" stroke-width="4"/><circle cx="20" cy="20" r="6" fill="#fff"/></svg><b>Scontro di onde</b>Se le onde si incontrano: spingi le mani avanti e indietro (o clicca rapido) per vincere.</div>';
 $('#gest').innerHTML=ORDER.map(k=>`<div data-k="${k}">${ICON[k]}<span>${TECNICHE[k].nome}</span></div>`).join('');
 const gEls=Object.fromEntries([...$('#gest').children].map(e=>[e.dataset.k,e]));
@@ -60,7 +61,7 @@ function updHud(dt,inp){
   if(msgT>0){msgT-=dt;if(msgT<=0)$('#msg').style.opacity=0}
   hurtA=Math.max(0,hurtA-dt*1.6);$('#hurt').style.opacity=hurtA;$('#flash').style.opacity=fx.flashA*.8;
   // pannello: tecnica in corso evidenziata, tecniche già usate spuntate
-  const act={charge:'onda',beam:'onda',sphere:'sfera',finger:'dito',guard:'guardia',aura:'carica'}[player.mode];
+  const act={charge:'onda',beam:'onda',sphere:'sfera',disc:'disco',guard:'guardia',aura:'carica'}[player.mode];
   for(const k of ORDER){gEls[k].classList.toggle('act',k===act||(k==='colpo'&&player.recent.length&&performance.now()/1000-player.recent[player.recent.length-1]<.25));gEls[k].classList.toggle('ok',G.mode&&G.mode.key==='demo'&&player.used.has(k))}
   // mirino e anello di carica
   const r=$('#ret');const show=G.state==='play'&&(G.input==='mouse'||inp.seen);r.classList.toggle('on',show);
@@ -68,7 +69,7 @@ function updHud(dt,inp){
     const k=player.mode==='charge'?player.charge/1.25:player.mode==='sphere'?player.sphR/6:0;$('#retC').setAttribute('stroke-dasharray',`${k*138} 200`);$('#retC').setAttribute('stroke',k>=.8?'#fff':color)}
   {const e=foes[0],t=$('#tgt');if(e&&e.alive&&G.state==='play'){const v=e.pos().project(camera),beh=v.z>1;let x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;const off=beh||x<20||x>innerWidth-20||y<20||y>innerHeight-20;
     if(beh){x=innerWidth-x;y=innerHeight-y}x=clamp(x,30,innerWidth-30);y=clamp(y,90,innerHeight-30);t.style.display='block';t.style.left=x+'px';t.style.top=y+'px';t.className=off?'off':(e.state==='charge'||e.state==='sky'?'warn':'')}else t.style.display='none'}
-  $('#chargeT').textContent=player.mode==='charge'?`Carica ${Math.round(player.charge/1.25*100)}%`+(inp.side?' · al fianco ×1.5':'')+' — spingi avanti per lanciare':player.mode==='sphere'?'Sfera: abbassa le mani in avanti per lanciarla':'';
+  $('#chargeT').textContent=player.mode==='charge'?`Carica ${Math.round(player.charge/1.25*100)}%`+' — apri le mani e spingi avanti':player.mode==='sphere'?(inp.mouse?'Sfera: lascia Q per lanciarla':'Sfera: abbassa le mani di scatto per scagliarla'):player.mode==='disc'?(inp.mouse?'Disco: lascia F per lanciarlo':'Disco: spingi la mano in avanti per lanciarlo'):'';
   $('#auraV').style.opacity=player.mode==='aura'?.55:player.mode==='charge'?player.charge*.3:player.mode==='beam'?.25:0}
 
 /* ---------------- input mouse / tastiera ---------------- */
@@ -79,15 +80,15 @@ addEventListener('pointerup',e=>{if(e.button===0)M.l=false});
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{M.keys[e.code]=true;if(e.code==='Space'){e.preventDefault();M.taps+=.35}if((e.code==='Escape'||e.code==='KeyP')&&!e.repeat&&G.state==='play')setPause(!G.paused)});
 addEventListener('keyup',e=>{M.keys[e.code]=false});
-const inpM={pose:'nessuna',aim:{x:0,y:0},events:[],dito:null,side:true,push:1.2,pump:0,seen:true,mouse:true,hands:[]};
+const inpM={pose:'nessuna',aim:{x:0,y:0},events:[],dito:null,disco:null,side:false,push:1.2,pump:0,seen:true,mouse:true,hands:[]};
 function mouseIntent(dt){const k=M.keys;let pose='nessuna';
   if(M.l)pose='coppa';else if(player.mode==='charge')pose='spinta';
   if(k.KeyQ)pose='sfera';else if(k.Space&&player.mode!=='beam')pose='guardia';else if(k.KeyR)pose='carica';
-  inpM.pose=pose;inpM.aim.x=clamp(M.x,-1,1);inpM.aim.y=clamp(M.y,-1,1);inpM.events=M.ev.splice(0);inpM.dito=k.KeyF?{x:.62,y:.82}:null;
+  inpM.pose=pose;inpM.aim.x=clamp(M.x,-1,1);inpM.aim.y=clamp(M.y,-1,1);inpM.events=M.ev.splice(0);inpM.disco=k.KeyF?{x:.62,y:.78}:null;if(M.fPrev&&!k.KeyF)inpM.events.push({t:'lancio',dx:0,dy:0});M.fPrev=!!k.KeyF;
   inpM.hands=[{cx:.36,cy:.86},{cx:.64,cy:.86}];inpM.pump=M.taps/Math.max(dt,1e-3)*dt*3;M.taps*=Math.exp(-dt*3);return inpM}
 const inpH={mouse:false};
 function handIntent(dt){const I=Mano.I;Mano.aimTick(dt);
-  Object.assign(inpH,{pose:I.pose,aim:I.aim,events:I.events,dito:I.dito,side:I.side,push:I.push,seen:I.seen&&performance.now()/1000-I.last<.5,hands:I.hands});
+  Object.assign(inpH,{pose:I.pose,aim:I.aim,events:I.events,dito:I.dito,disco:I.disco,side:I.side,push:I.push,seen:I.seen&&performance.now()/1000-I.last<.5,hands:I.hands});
   inpH.pump=I.pump/Math.max(dt,1e-3);I.pump=0;if(!inpH.seen)inpH.pose='nessuna';return inpH}
 
 /* ---------------- colpi in volo: collisioni ---------------- */
@@ -122,9 +123,12 @@ let warnT=0;function warn(t,d){$('#warn').textContent='⚠ '+t;$('#warn').classL
 const best=store.get('best',{});
 const MODES={
   demo:{key:'demo',name:'Canyon libero',start(){player.infinite=infOn;$('#side').classList.add('on');$('#hpbar').style.visibility='hidden';
-      G.timers.push({t:.3,fn:()=>banner('Canyon libero',G.input==='hand'?'Unisci le mani a coppa al fianco, poi spingile avanti':'Tieni premuto il tasto sinistro, poi rilascia',3.5)})},
+      G.timers.push({t:.3,fn:()=>banner('Canyon libero',G.input==='hand'?'Mani a coppa davanti a te, poi aprile e spingile avanti':'Tieni premuto il tasto sinistro, poi rilascia',3.5)})},
     update(){$('#mstat').textContent=`Distruzione ${Math.round(world.pct()*100)}% · tecniche ${[...player.used].filter(k=>ORDER.includes(k)).length}/${ORDER.length}`;
-      const p=Math.round(world.pct()*100);if(p>=(this.next||25)&&p<100){banner(p+'% del canyon distrutto','',1.6,'#ffd27a');this.next=(this.next||25)+25}},
+      const p=Math.round(world.pct()*100);if(p>=(this.next||25)&&p<100){banner(p+'% del canyon distrutto','',1.6,'#ffd27a');this.next=(this.next||25)+25}
+      // suggerimento: dopo qualche secondo fermo, il gesto di una tecnica non ancora provata
+      const t=performance.now()/1000;if(player.mode!=='idle'||!this.hT||G.paused)this.hT=t;
+      if(G.input==='hand'&&t-this.hT>9){this.hT=t;const k=ORDER.find(k=>!player.used.has(k));if(k)banner(TECNICHE[k].nome,TECNICHE[k].gesto,4.5)}},
     end(){$('#side').classList.remove('on');$('#hpbar').style.visibility=''}},
   f1:{key:'f1',name:'Combattimento 1',foe:'vesk'},f2:{key:'f2',name:'Combattimento 2',foe:'kragor'}};
 for(const k of ['f1','f2']){const m=MODES[k];m.start=function(){player.infinite=false;const e=new Fighter(ctx,this.foe);foes=[e];$('#ebar').classList.add('on');$('#ename').textContent=e.o.nome;
@@ -162,7 +166,7 @@ $('#mDemo').onclick=()=>{if(world.pct()>.6)rebuildWorld();go('demo')};$('#mF1').
 $('#bRetry').onclick=()=>{if(lastKey==='demo')rebuildWorld();go(lastKey)};$('#bNext').onclick=()=>go('f2');$('#resetBtn').onclick=()=>{sfx.ui();rebuildWorld();go('demo')};
 
 /* ---------------- opzioni e avvio ---------------- */
-{const w=$('#colors');for(const [n,c] of COLORS){const b=document.createElement('button');b.type='button';b.title=n;b.setAttribute('aria-label','Energia '+n);b.style.background=c;b.style.color=c;b.setAttribute('aria-pressed',String(c===color));
+{const w=$('#colors');for(const [n,c] of COLORS){const b=document.createElement('button');b.type='button';b.title=n;b.textContent=n;b.setAttribute('aria-label','Energia '+n);b.style.setProperty('--c',c);b.setAttribute('aria-pressed',String(c===color));
   b.onclick=()=>{color=c;store.set('color',c);player.setColor(c);document.documentElement.style.setProperty('--acc',c);w.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)))};w.append(b)}
  const s=$('#sens');s.value=Mano.sens.v;s.oninput=()=>{Mano.sens.v=+s.value;store.set('sens',Mano.sens.v)};
  $('#recal').onclick=()=>{Mano.resetCal();$('#recal').textContent='Calibrazione azzerata: si rifà al prossimo avvio'}}
@@ -205,7 +209,7 @@ function step(dt){G.time+=dt;
   G.shake=Math.max(0,G.shake-dt*1.8);const sh=G.shake*G.shake*.09;
   camera.position.set(CAM0.x+rand(-1,1)*sh,CAM0.y+rand(-1,1)*sh,CAM0.z);
   const ax=G.state==='play'?inp.aim.x:0,ay=G.state==='play'?inp.aim.y:0;
-  G.lookUp=lerp(G.lookUp||0,player.mode==='sphere'&&G.state==='play'?.32:0,1-Math.exp(-dt*2.5));
+  G.lookUp=lerp(G.lookUp||0,player.mode==='sphere'&&G.state==='play'?.2:0,1-Math.exp(-dt*2.5));
   camera.rotation.set(-.13+G.lookUp+ay*.05+Math.sin(G.time*.4)*.003+rand(-1,1)*sh*.15,-ax*.06+Math.sin(G.time*.3)*.004,rand(-1,1)*sh*.1);
   if(G.state==='menu'||G.state==='start'){camera.rotation.y=Math.sin(G.time*.08)*.25}
   updHud(dt,inp)}

@@ -141,7 +141,9 @@ export class World{
     // anche i detriti vicini vengono scagliati
     for(const b of this.rubble){const d=b.m.position.distanceTo(p);if(d<r*1.6){b.static=false;b.v.copy(b.m.position).sub(p).normalize().multiplyScalar((1-d/(r*1.6))*power*18+3);b.v.y+=power*6;b.av.set(rand(-6,6),rand(-6,6),rand(-6,6));this.bodies.push(b)}}
     this.rubble=this.rubble.filter(b=>b.static);return n}
-  breakChunk(c,from,speed){if(!c.alive)return;c.alive=false;this.destroyed++;this.scene.remove(c.m);
+  // taglio netto (disco): il pezzo si sbriciola piano, ciò che sta sopra scivola via nella direzione del colpo
+  cut(c,dir){if(!c.alive)return;const sl=V(dir.x,0,dir.z);if(sl.lengthSq()<1e-4)sl.set(0,0,-1);sl.normalize();this.breakChunk(c,c.c.clone().addScaledVector(sl,-2),3,sl)}
+  breakChunk(c,from,speed,slide=null){if(!c.alive)return;c.alive=false;this.destroyed++;this.scene.remove(c.m);
     const dir=V().subVectors(c.c,from);if(dir.lengthSq()<.01)dir.set(0,1,0);dir.normalize();
     const nf=clamp(Math.round(c.r*1.1),3,8);for(let i=0;i<nf;i++){const s=c.r*rand(.22,.42);const m=new THREE.Mesh(FRAG[i%4],this.fragMat);m.scale.set(s*rand(.7,1.3),s*rand(.6,1),s);
       m.position.copy(c.c).add(V(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(c.r*.5));m.castShadow=true;this.scene.add(m);
@@ -149,9 +151,9 @@ export class World{
       this.bodies.push({m,v,av:V(rand(-5,5),rand(-5,5),rand(-5,5)),r:s,life:0,brk:false})}
     if(this.onDust)this.onDust(c.c,c.r);
     // ciò che stava sopra crolla
-    for(const a of c.above)this.fall(a)}
-  fall(c){if(!c.alive)return;c.alive=false;this.destroyed++;const b={m:c.m,v:V(rand(-1.5,1.5),-.5,rand(-1.5,1.5)),av:V(rand(-.5,.5),0,rand(-.5,.5)),r:c.r*.6,life:0,brk:true,chunk:c};this.bodies.push(b);
-    for(const a of c.above)setTimeout(()=>this.fall(a),40)}
+    for(const a of c.above)this.fall(a,slide)}
+  fall(c,slide=null){if(!c.alive)return;c.alive=false;this.destroyed++;const b={m:c.m,v:slide?slide.clone().multiplyScalar(rand(3,5)).setY(.3):V(rand(-1.5,1.5),-.5,rand(-1.5,1.5)),av:slide?V(-slide.z,0,slide.x).multiplyScalar(rand(.5,1)):V(rand(-.5,.5),0,rand(-.5,.5)),r:c.r*.6,life:0,brk:true,chunk:c};this.bodies.push(b);
+    for(const a of c.above)setTimeout(()=>this.fall(a,slide),40)}
   // raggio contro terreno e rocce
   ray(o,d,max){let best=null;const tc=V();
     for(const c of this.chunks){if(!c.alive)continue;tc.subVectors(c.c,o);const t=tc.dot(d);if(t<0||t>max)continue;const dd=tc.lengthSq()-t*t,rr=c.r*c.r*.7;if(dd<rr){const th=t-Math.sqrt(rr-dd);if(!best||th<best.t)best={t:Math.max(0,th),chunk:c}}}

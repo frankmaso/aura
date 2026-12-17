@@ -51,9 +51,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #chargeT{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);font-size:15px;color:var(--dim);text-shadow:0 1px 6px #000;pointer-events:none}
 #cam{position:fixed;right:12px;bottom:12px;width:clamp(130px,17vw,210px);border-radius:10px;overflow:hidden;border:1px solid rgba(255,200,150,.35);display:none;background:#000;z-index:4}
 #cam.on{display:block}#camc{width:100%;display:block}
-#camstat{position:absolute;left:0;right:0;bottom:0;font-size:12px;padding:3px 8px;background:rgba(0,0,0,.6)}
+#camstat{position:absolute;left:0;right:0;bottom:0;font-size:14px;font-weight:700;padding:4px 8px;background:rgba(0,0,0,.6);color:#fff}
 .hc{position:fixed;left:0;top:0;transform:translate(-50%,-170%);padding:3px 10px;border-radius:12px;font-size:13px;font-weight:700;background:rgba(20,10,4,.72);border:1.5px solid #7f6a5a;color:#e8d4c4;pointer-events:none;display:none;white-space:nowrap;z-index:5}
-.hc.coppa,.hc.grip{border-color:#49b8ff;color:#cfeaff}.hc.spinta{border-color:#fff;color:#fff;box-shadow:0 0 12px #49b8ff}.hc.sfera{border-color:#ffd27a;color:#fff1cc}.hc.guardia{border-color:#7dffb0}.hc.carica{border-color:#ffb060}.hc.dito{border-color:#d9b8ff;color:#f0e4ff}
+.hc.coppa,.hc.grip{border-color:var(--acc);color:#fff}.hc.spinta{border-color:#fff;color:#fff;box-shadow:0 0 12px var(--acc)}.hc.sfera{border-color:#ffd27a;color:#fff1cc}.hc.guardia{border-color:#7dffb0}.hc.carica{border-color:#ffb060}.hc.dito{border-color:#d9b8ff;color:#f0e4ff}.hc.armato{border-color:#fff;color:#fff;box-shadow:0 0 12px var(--acc)}
 .btnbar{position:fixed;right:12px;top:12px;display:none;gap:8px;z-index:6}.btnbar.on{display:flex}
 button{font:600 16px 'Oxanium',system-ui,sans-serif;color:var(--ink);background:rgba(60,30,14,.6);border:1px solid rgba(255,190,140,.5);border-radius:10px;padding:10px 18px;min-height:46px;cursor:pointer;transition:background .15s,transform .1s;position:relative;overflow:hidden}
 button:hover{background:rgba(120,60,24,.75)}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
@@ -72,8 +72,8 @@ h1{margin:0;font-size:clamp(52px,10vw,110px);font-weight:800;line-height:1;lette
 .how b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}.how svg{width:36px;height:36px;display:block;margin-bottom:4px}
 @media(max-width:760px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .opts{display:flex;flex-wrap:wrap;gap:14px 22px;justify-content:center;align-items:center;margin:12px 0 4px;font-size:14px;color:var(--dim)}
-.sw{display:flex;gap:8px;align-items:center}.sw button{width:34px;height:34px;min-height:34px;padding:0;border-radius:50%;border:2px solid transparent}
-.sw button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 14px currentColor}
+.sw{display:flex;gap:8px;align-items:center}.sw button{min-height:38px;padding:6px 16px;border-radius:19px;border:2px solid var(--c);color:#fff;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.35),color-mix(in srgb,var(--c) 45%,transparent) 70%)}
+.sw button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--c),0 0 18px var(--c)}
 input[type=range]{accent-color:#ff9a3a;width:120px}
 #err{color:#ffb4a8;max-width:640px;margin:10px auto 0;font-size:15px}
 .note{font-size:13px;color:#b49a88;margin-top:12px}
@@ -145,7 +145,7 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
     <label>Sensibilità <input type="range" id="sens" min="0.8" max="1.6" step="0.05" value="1.15"></label>
     <button id="recal" type="button" style="min-height:34px;padding:4px 12px;font-size:13px">Ricalibra le mani</button>
   </div>
-  <p class="note">Mettiti a circa un metro e mezzo dalla webcam, con buona luce: devono vedersi bene tutte e due le mani, anche sopra la testa.<br>Mouse: tieni premuto il tasto sinistro per caricare l'onda e rilascia per lanciarla · destro: colpo · F: raggio · Q: sfera · Spazio: guardia · R: concentrazione · Esc: pausa.</p>
+  <p class="note">Mettiti a circa un metro e mezzo dalla webcam, con buona luce: devono vedersi bene tutte e due le mani, anche sopra la testa.<br>Mouse: tieni premuto il tasto sinistro per caricare l'onda e rilascia per lanciarla · destro: colpo · F: disco (tieni premuto, lascia per lanciare) · Q: sfera (tieni premuto, lascia per scagliarla) · Spazio: guardia · R: concentrazione · Esc: pausa.</p>
 </div></div>
 <div class="screen" id="menu"><div class="card">
   <h1 style="font-size:clamp(40px,7vw,72px)">AURA</h1>

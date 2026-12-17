@@ -32,7 +32,9 @@ function analyze(lm,wl,asp){
   const a=Q(5),b=Q(17),ax=a[0]-W[0],ay=a[1]-W[1],az=a[2]-W[2],bx=b[0]-W[0],by=b[1]-W[1],bz=b[2]-W[2];
   const nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx,nl=Math.hypot(nx,ny,nz)||1;
   const tip=[1-lm[8].x,lm[8].y];
-  return{ext,size,cx,cy,cr,fc,gap,nz:Math.abs(nz/nl),tip,asp}}
+  // indice verso l'alto: la punta sta ben sopra la nocca
+  const up=P(5)[1]-P(8)[1]>dd(P(0),P(5))*.55;
+  return{ext,size,cx,cy,cr,fc,gap,nz:Math.abs(nz/nl),tip,up,asp}}
 
 /* ---------- calibrazione (stessi tre gesti di Starblade: pugno, mano aperta, mano a C) ---------- */
 const CAL0={cf:.95,cg:1.45,co:1.95,gf:.35,gg:.75};
@@ -63,9 +65,12 @@ export const Calib={active:false,step:0,n:0,S:[[],[],[]],done:null,
 /* ---------- riconoscitore delle pose energetiche ----------
    Pose a due mani:  coppa (mani unite a coppa: carica l'onda) · spinta (mani unite, palmi aperti avanti: rilascio)
                      sfera (due mani aperte sopra la testa) · guardia (due pugni vicini) · carica (due pugni lontani)
-   Mano singola:     colpo (pugno che si apre di scatto) · dito (indice teso: raggio) */
+   Mano singola:     colpo (pugno = colpo pronto, poi mano aperta = parte)
+                     disco (pugno con l'indice verso l'alto: il disco si forma; mano spinta avanti = lancio)
+   Eventi: colpo · lancio (disco) · schianto (mani abbassate di scatto dopo la sfera) */
 export const I={seen:false,n:0,pose:'nessuna',raw:'nessuna',pc:0,since:0,aim:{x:0,y:-.1},hands:[],dito:null,events:[],side:false,push:1,base:0,pump:0,
-  slots:[{x:.3,st:'none',pend:'none',pc:0,fistT:-9,seen:-9},{x:.7,st:'none',pend:'none',pc:0,fistT:-9,seen:-9}],ptC:0,last:-9,status:'—'};
+  slots:[{x:.3,fc:0,armT:-9,ptT:-9,seen:-9},{x:.7,fc:0,armT:-9,ptT:-9,seen:-9}],ptC:0,last:-9,status:'—',
+  disco:null,upC:0,D:{hold:false,base:0,last:null,lostT:0},S:{y0:0,drop:null,lastY:0}};
 export const sens={v:store.get('sens',1.15)};
 function rawPose(hs){
   if(hs.length<2)return hs.length?'libera':'nessuna';
@@ -78,7 +83,11 @@ function rawPose(hs){
   return'libera'}
 function processHands(res){
   const lms=res.landmarks||[],wls=res.worldLandmarks||[],now=performance.now()/1000;
-  if(!lms.length){if(now-I.last>.35){I.seen=false;I.n=0;I.hands=[];I.dito=null;setPose('nessuna',now);I.status='mano non vista'}return}
+  if(!lms.length){
+    // la mano spinta di scatto spesso sparisce (mossa): vale come lancio
+    if(I.D.hold&&now-I.last<.3){I.events.push({t:'lancio',dx:0,dy:0});I.D.hold=false;I.disco=null}
+    if(I.S.drop&&now-I.S.drop.t<.6&&I.S.lastY-I.S.drop.y0>.05){I.events.push({t:'schianto'});I.S.drop=null}
+    if(now-I.last>.35){I.seen=false;I.n=0;I.hands=[];I.dito=null;I.disco=null;I.D.hold=false;setPose('nessuna',now);I.status='mano non vista'}return}
   const asp=(video.videoWidth||640)/(video.videoHeight||480);
   const hs=lms.map((lm,i)=>analyze(lm,wls[i],asp)).slice(0,2);
   if(Calib.active){Calib.feed(hs);I.status='calibrazione';return}
@@ -94,25 +103,47 @@ function processHands(res){
   if(raw===I.raw)I.pc++;else{I.raw=raw;I.pc=1}
   if(I.pc>=2||raw==='libera'&&I.pc>=1)setPose(raw,now);
   const together=I.pose==='coppa'||I.pose==='spinta'||I.pose==='guardia';
+  const busy=together||I.pose==='sfera'||I.pose==='carica'||raw==='sfera'||raw==='spinta';
+  // colpo: il pugno "arma" il colpo per 1 s (si vede la sfera nella mano), appena la mano si apre parte.
+  // Basta un fotogramma di mano aperta: risponde subito.
   hs.forEach((h,k)=>{const sl=I.slots[ass[k]];sl.x=h.cx;sl.seen=now;
-    if(h.st===sl.pend)sl.pc++;else{sl.pend=h.st;sl.pc=1}
-    if(sl.pc>=2&&sl.st!==h.st){const prev=sl.st;sl.st=h.st;
-      if(prev==='fist')sl.fistT=now;
-      if(h.st==='open'&&now-sl.fistT<.6&&!together&&I.pose!=='sfera'&&raw!=='spinta')I.events.push({t:'colpo',x:h.cx,y:h.cy,h:ass[k]})}
-    if(sl.st==='fist')sl.fistT=now});
-  // indice teso (solo se l'altra mano non è a coppa con questa)
+    if(h.point&&h.up)sl.ptT=now;
+    if(busy){sl.armT=-9;sl.fc=0}
+    else if(h.st==='fist'&&!h.point){sl.fc++;if(sl.fc>=2)sl.armT=now}else sl.fc=0;
+    const armed=now-sl.armT<1&&now-sl.ptT>.5;
+    h.armed=armed&&h.st!=='open';
+    if(h.st==='open'&&armed&&!busy){sl.armT=-9;I.events.push({t:'colpo',x:h.cx,y:h.cy,h:ass[k]})}});
+  // indice teso (puntatore dei menu) e disco: indice verso l'alto
   const ph=!together&&I.pose!=='sfera'?hs.find(h=>h.point):null;
   I.ptC=ph?I.ptC+1:0;I.dito=ph&&I.ptC>=3?{x:ph.tip[0],y:ph.tip[1],cx:ph.cx,cy:ph.cy}:null;
+  const uh=!busy?hs.find(h=>h.point&&h.up):null,D=I.D;I.upC=uh?I.upC+1:0;
+  if(uh&&I.upC>=3){
+    if(!D.hold){D.hold=true;D.base=uh.size}
+    D.lostT=0;D.last={cx:uh.cx,cy:uh.cy,size:uh.size,x:uh.tip[0],y:uh.tip[1]};I.disco={x:uh.tip[0],y:uh.tip[1]};
+    // spinta in avanti anche tenendo il dito su: la mano cresce di colpo
+    if(uh.size>D.base*1.2){I.events.push({t:'lancio',dx:0,dy:0});D.hold=false;I.disco=null;I.upC=-8}
+    else D.base=lerp(D.base,uh.size,.08)}
+  else if(D.hold){if(!D.lostT)D.lostT=now;const L=D.last;
+    const h=hs.reduce((a,b)=>Math.abs(b.cx-L.cx)<Math.abs(a.cx-L.cx)?b:a);
+    const gr=h.size/L.size,dx=h.cx-L.cx,dy=h.cy-L.cy;
+    // indice perso + movimento (avanti = la mano cresce, oppure uno spostamento deciso) = lancio
+    if(gr>1.1||Math.hypot(dx*h.asp,dy)>.08){I.events.push({t:'lancio',dx,dy});D.hold=false;I.disco=null}
+    else if(now-D.lostT>1.2){D.hold=false;I.disco=null}}
+  // sfera: si lancia abbassando le mani di scatto
+  const S=I.S,my=c1;S.lastY=my;
+  if(I.pose==='sfera'){S.y0=my;S.drop=null}
+  else if(S.y0&&!S.drop&&I.since===now&&I.pose!=='sfera')S.drop={t:now,y0:S.y0};
+  if(S.drop){if(my-S.drop.y0>.16){I.events.push({t:'schianto'});S.drop=null;S.y0=0}else if(now-S.drop.t>.7){S.drop=null;S.y0=0}}
   // mira: centro delle mani coinvolte
   let ax=c0,ay=c1;if(I.dito){ax=I.dito.x;ay=I.dito.y}
-  else if(I.pose==='libera'&&hs.length===2){const ev=I.events[I.events.length-1];if(ev){ax=ev.x;ay=ev.y}}
-  const k=sens.v*1.35;I.aimT={x:clamp((ax-.5)*2*k,-1,1),y:clamp((.5-ay)*2*k+.05,-1,1)};
+  else if(I.pose==='libera'&&hs.length===2){const ev=I.events.filter(e=>e.t==='colpo').pop();if(ev){ax=ev.x;ay=ev.y}}
+  const k=sens.v*1.35;const tx=clamp((ax-.5)*2*k,-1,1),ty=clamp((.5-ay)*2*k+.05,-1,1);if(Number.isFinite(tx)&&Number.isFinite(ty))I.aimT={x:tx,y:ty};
   // postura: coppa portata al fianco (o in basso) e spinta in avanti verso lo schermo
-  if(I.pose==='coppa'){I.side=Math.abs(c0-.5)>.16||c1>.64;I.base=I.base?lerp(I.base,s0,.15):s0;I.push=1}
+  if(I.pose==='coppa'){I.side=false;I.base=I.base?lerp(I.base,s0,.15):s0;I.push=1}
   else if(I.pose==='spinta'){I.push=I.base?s0/I.base:1}
   else if(I.pose!=='spinta')I.base=0;
   chips(hs);
-  I.status={nessuna:'—',libera:'mani libere',coppa:'coppa: carica',spinta:'spinta!',sfera:'mani in alto',guardia:'guardia',carica:'concentrazione'}[I.pose]+(I.dito?' · indice teso':'')}
+  I.status={nessuna:'—',libera:'mani libere',coppa:'coppa: carica',spinta:'spinta!',sfera:'mani in alto',guardia:'guardia',carica:'concentrazione'}[I.pose]+(I.disco?' · disco':I.dito?' · indice teso':'')+(hs.some(h=>h.armed)?' · colpo pronto':'')}
 function setPose(p,now){if(p!==I.pose){I.pose=p;I.since=now}}
 export function aimTick(dt){if(!I.aimT)return;const k=1-Math.exp(-dt*14);I.aim.x=lerp(I.aim.x,I.aimT.x,k);I.aim.y=lerp(I.aim.y,I.aimT.y,k)}
 
@@ -121,7 +152,7 @@ const hcEl=[$('#hc0'),$('#hc1')];let chipsOn=true;
 export function showChips(v){chipsOn=v;if(!v)hcEl.forEach(e=>e.style.display='none')}
 function chips(hs){const lab={nessuna:'',libera:'',coppa:'Coppa',spinta:'Spinta',sfera:'Sfera',guardia:'Guardia',carica:'Concentrazione'}[I.pose];
   hcEl.forEach((el,i)=>{const h=hs[i];if(!h||!chipsOn){el.style.display='none';return}
-    let t=lab,c=I.pose;if(!t){t=h.point?'Indice':{fist:'Pugno',open:'Aperta',grip:'Coppa',mid:'—'}[h.st];c=h.point?'dito':h.st}
+    let t=lab,c=I.pose;if(!t){t=h.point?(h.up?'Disco':'Indice'):h.armed?'Colpo pronto':{fist:'Pugno',open:'Aperta',grip:'Coppa',mid:'—'}[h.st];c=h.point?'dito':h.armed?'armato':h.st}
     el.style.display='block';el.textContent=t;el.className='hc '+c;el.style.left=(h.cx*innerWidth)+'px';el.style.top=(h.cy*innerHeight)+'px'})}
 function drawPreview(res){
   const w=camc.width,h=camc.height;camg.save();camg.translate(w,0);camg.scale(-1,1);camg.drawImage(video,0,0,w,h);camg.restore();

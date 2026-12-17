@@ -14,6 +14,8 @@ export function noise2(x,y){const X=Math.floor(x)&255,Y=Math.floor(y)&255;x-=Mat
   const a=P[X]+Y,b=P[X+1]+Y;return lerp(lerp(grad(P[a],x,y),grad(P[b],x-1,y),u),lerp(grad(P[a+1],x,y-1),grad(P[b+1],x-1,y-1),u),v)}
 export function fbm2(x,y,o=5){let a=.5,s=0,f=1;for(let i=0;i<o;i++){s+=a*noise2(x*f,y*f);f*=2.03;a*=.5}return s}
 // tessitura morbida rotonda (particelle)
+// anello sfumato: alone colorato attorno alle sfere (si vede anche contro il cielo chiaro)
+export const ringTex=(()=>{const c=mkCanvas(64,64),g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(.42,'rgba(255,255,255,0)');gr.addColorStop(.62,'rgba(255,255,255,.85)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 export const dotTex=(()=>{const c=mkCanvas(64,64),g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'#fff');gr.addColorStop(.3,'rgba(255,255,255,.8)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
 // tessitura di fumo: macchia morbida con rumore
 export const smokeTex=(()=>{const S=128,c=mkCanvas(S,S),g=c.getContext('2d'),im=g.createImageData(S,S);

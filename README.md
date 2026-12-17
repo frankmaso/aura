@@ -17,16 +17,17 @@ node scripts/anteprima.mjs    # copia per l'anteprima Claude in dist-anteprima/ 
 
 | Tecnica | Gesto (webcam) | Mouse / tastiera |
 |---|---|---|
-| Onda Primaria | mani unite **a coppa** (meglio **al fianco**: carica ×1.5), poi **spinta** in avanti a palmi aperti verso lo schermo; più la spingi verso la webcam, più è forte. Mentre esce la guidi muovendo le mani | tieni premuto il sinistro, rilascia |
-| Colpo Rapido | pugno chiuso che si apre di scatto (una mano) | tasto destro |
-| Raffica | colpi rapidi alternando le mani (4 in 2 s) | destro ripetuto |
-| Raggio Perforante | indice teso, altre dita chiuse: scava solchi e taglia la roccia | F |
-| Sfera Titanica | due mani aperte **sopra la testa** (cresce finché le tieni su), poi abbassale in avanti per lanciarla | Q (tieni premuto, rilascia) |
+| Onda Primaria | mani unite **a coppa davanti a te**, ben visibili alla webcam, per caricare; poi aprile e **spingile** in avanti verso lo schermo: più è decisa la spinta, più è forte. Mentre esce la guidi muovendo le mani | tieni premuto il sinistro, rilascia |
+| Colpo Rapido | **pugno chiuso**: nella mano si accende il colpo (pronto per 1 s); **apri la mano** e parte subito | tasto destro |
+| Raffica | colpi rapidi **alternando le due mani** (4 in 2,5 s) | destro ripetuto |
+| Disco Tagliente | **pugno con l'indice verso l'alto**: sopra il dito si forma un disco che gira; **spingi la mano in avanti** (o fai un movimento deciso) per lanciarlo. Taglia di netto le colonne di roccia: la parte sopra scivola via | F (tieni premuto, rilascia) |
+| Sfera Titanica | due mani aperte **sopra la testa**: cresce finché le tieni su, e un cerchio a terra mostra dove cadrà (in combattimento segue l'avversario). **Abbassa le mani di scatto** e si schianta sul bersaglio | Q (tieni premuto, rilascia) |
 | Guardia | due pugni vicini davanti al viso: riduce i danni dell'80% | Spazio |
 | Concentrazione | due pugni lontani, ai fianchi: ricarica l'energia (ma sei più esposto) | R |
 | Scontro di onde | quando la tua onda incontra quella nemica: pompa le mani avanti e indietro | clic rapidi / Spazio |
 
-Il voto della tecnica (debole / buona / perfetta) premia la postura: carica al fianco, spinta piena, carica lunga.
+Il voto della tecnica (debole / buona / perfetta) premia la carica lunga e la spinta piena.
+Colore dell'energia (nella schermata iniziale): rosso, blu o giallo. Le tecniche hanno il centro bianco e il contorno del colore scelto.
 Se dalla coppa non passi subito alla spinta, la carica si disperde.
 
 ## Struttura

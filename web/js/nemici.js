@@ -73,7 +73,7 @@ export class Fighter{
   hit(dmg,p,dir,kind){if(!this.alive)return;if(this.state==='guard'){dmg*=.35;this.ctx.fx.spark.emit(p,V(rand(-3,3),rand(0,4),rand(-3,3)),.4,0,.4,1,new THREE.Color(2,2,2))}
     this.hp-=dmg;this.flash=.15;this.ctx.onEnemyHit&&this.ctx.onEnemyHit(this,dmg);
     if((kind==='onda'||kind==='esplosione'||kind==='scontro')&&this.state!=='knock'){this.state='knock';this.st=kind==='scontro'?1.4:.6;this.knock.copy(dir).setY(Math.max(dir.y,.1)).normalize().multiplyScalar(kind==='scontro'?55:kind==='esplosione'?25:14);this.stopBeam()}
-    else if(kind==='colpo'&&this.state!=='knock'&&this.state!=='beam'&&Math.random()<.35){this.state='stun';this.st=.35}
+    else if((kind==='colpo'&&Math.random()<.35||kind==='disco')&&this.state!=='knock'&&this.state!=='beam'){this.state='stun';this.st=kind==='disco'?.6:.35}
     if(this.hp<=0){this.hp=0;this.die()}}
   die(){this.alive=false;this.state='dead';this.st=0;this.stopBeam();this.vel.set(0,-2,-8);sfx.boom(6,this.pos().distanceTo(this.ctx.camPos()))}
   stopBeam(){this.beam=null;this.beamFx.visible(false);this.orb.visible=false;this.bolts.clear()}

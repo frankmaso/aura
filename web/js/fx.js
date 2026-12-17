@@ -1,6 +1,6 @@
 // Effetti: esplosioni (palla di fuoco, fumo, onda d'urto, polvere, luce), onde di energia, colpi, fulmini
 import * as THREE from 'three';
-import {clamp,lerp,rand,V,dotTex,smokeTex} from './util.js';
+import {clamp,lerp,rand,V,dotTex,smokeTex,ringTex} from './util.js';
 
 const NOISE=`
 float h3(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
@@ -48,7 +48,8 @@ function fireballMat(){return new THREE.ShaderMaterial({uniforms:{uAge:{value:0}
 
 /* ---------------- onda di energia (cilindro con nucleo bianco) ---------------- */
 const beamGeo=new THREE.CylinderGeometry(1,1,1,28,24,true);beamGeo.rotateX(-Math.PI/2);beamGeo.translate(0,0,-.5); // da 0 a -1 lungo z
-function beamMat(core){return new THREE.ShaderMaterial({uniforms:{uT:{value:0},uC:{value:new THREE.Color()},uL:{value:10},uI:{value:1}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,
+// core: anima bianca · glow: luce del colore scelto · haze: velo colorato NON additivo, che resta visibile anche contro il cielo
+function beamMat(core,haze=false){return new THREE.ShaderMaterial({uniforms:{uT:{value:0},uC:{value:new THREE.Color()},uL:{value:10},uI:{value:1}},transparent:true,depthWrite:false,blending:haze?THREE.NormalBlending:THREE.AdditiveBlending,side:THREE.DoubleSide,
   vertexShader:NOISE+`uniform float uT,uL;varying vec2 vUv;varying vec3 vNorm,vView,vAx;
     void main(){vUv=uv;vAx=normalize((modelViewMatrix*vec4(0.,0.,1.,0.)).xyz);vec3 p=position;float w=1.+(n3(vec3(uv.x*6.,uv.y*uL*.15-uT*14.,0.))-.5)*${core?'.12':'.35'};p.xy*=w;
       p.xy*=smoothstep(0.,.03,-p.z)*.6+.4;vec4 mv=modelViewMatrix*vec4(p,1.);vNorm=normalMatrix*normal;vView=-mv.xyz;gl_Position=projectionMatrix*mv;}`,
@@ -57,28 +58,29 @@ function beamMat(core){return new THREE.ShaderMaterial({uniforms:{uT:{value:0},u
       // vista di lato: bordi sfumati (fresnel); vista lungo l'asse (prima persona): tubo pieno
       float fr=mix(1.,max(abs(dot(normalize(vNorm),vv)),.001),side);
       float n=fb3(vec3(vUv.x*7.,vUv.y*uL*.12-uT*24.,uT*2.));
-      ${core?`vec3 c=mix(uC*1.4,vec3(2.4,2.5,2.6),smoothstep(.3,.8,fr)*.85);float a=pow(fr,1.2)*(.55+.35*n);`
-            :`vec3 c=pow(uC,vec3(1.7))*(1.5+n*1.8);float a=pow(fr,2.2)*(.25+.8*n)*mix(.3,1.,side);`}
-      a*=uI;gl_FragColor=vec4(c*a,a);}`})}
+      ${core?`vec3 c=mix(uC*1.1,vec3(1.35,1.37,1.4),smoothstep(.45,.9,fr)*.9);float a=pow(fr,1.2)*(.55+.35*n);`
+            :haze?`vec3 c=pow(uC,vec3(1.3))*.9;float a=pow(fr,1.3)*(.5+.5*n)*mix(.6,1.,side);`
+            :`vec3 c=pow(uC,vec3(1.7))*(.8+n*.9);float a=pow(fr,2.2)*(.25+.8*n)*mix(.3,1.,side);`}
+      a*=uI;gl_FragColor=${haze?'vec4(c,a)':'vec4(c*a,a)'};}`})}
 export class Beam{
   constructor(scene,color){this.g=new THREE.Group();this.color=new THREE.Color(color);
-    this.core=new THREE.Mesh(beamGeo,beamMat(true));this.glow=new THREE.Mesh(beamGeo,beamMat(false));this.haze=new THREE.Mesh(beamGeo,beamMat(false));
+    this.core=new THREE.Mesh(beamGeo,beamMat(true));this.glow=new THREE.Mesh(beamGeo,beamMat(false));this.haze=new THREE.Mesh(beamGeo,beamMat(false,true));
     for(const m of [this.core,this.glow,this.haze]){m.material.uniforms.uC.value.copy(this.color);m.frustumCulled=false;this.g.add(m)}
-    this.haze.material.uniforms.uI.value=.16;
+    this.haze.material.uniforms.uI.value=.7;this.haze.renderOrder=-1;
     this.head=new THREE.Mesh(fbGeo,fireballMat());this.head.material.uniforms.uI.value=.9;
-    this.headGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:this.color.clone().multiplyScalar(2.5),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
-    this.muzzle=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:new THREE.Color(3,3,3),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
+    this.headGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:this.color.clone().multiplyScalar(1.8),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
+    this.muzzle=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:new THREE.Color(1.3,1.3,1.3),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
     this.light=new THREE.PointLight(color,0,160,1.2);this.hl=new THREE.PointLight(color,0,120,1.2);
     scene.add(this.g,this.head,this.headGlow,this.muzzle,this.light,this.hl);this.visible(false);this.t=0}
-  setColor(c){this.color.set(c);for(const m of [this.core,this.glow,this.haze])m.material.uniforms.uC.value.copy(this.color);this.headGlow.material.color.copy(this.color).multiplyScalar(2.5);this.light.color.copy(this.color);this.hl.color.copy(this.color)}
+  setColor(c){this.color.set(c);for(const m of [this.core,this.glow,this.haze])m.material.uniforms.uC.value.copy(this.color);this.headGlow.material.color.copy(this.color).multiplyScalar(1.8);this.light.color.copy(this.color);this.hl.color.copy(this.color)}
   visible(v){for(const o of [this.g,this.head,this.headGlow,this.muzzle])o.visible=v;if(!v){this.light.intensity=0;this.hl.intensity=0}}
   set(o,d,len,r,dt,impact=true){this.t+=dt;this.visible(true);this.g.position.copy(o);this.g.quaternion.setFromUnitVectors(V(0,0,-1),d);
     const fl=1+Math.sin(this.t*47)*.05+Math.random()*.05;
     this.core.scale.set(r*.42*fl,r*.42*fl,len);this.glow.scale.set(r*fl,r*fl,len);this.haze.scale.set(r*1.9,r*1.9,len);
     for(const m of [this.core,this.glow,this.haze]){m.material.uniforms.uT.value=this.t;m.material.uniforms.uL.value=len}
     const e=o.clone().addScaledVector(d,len);this.head.position.copy(e);this.head.scale.setScalar(r*(impact?2.3:1.5)*fl);this.head.material.uniforms.uAge.value=.25+Math.sin(this.t*9)*.05;this.head.material.uniforms.uSeed.value+=dt*3;
-    this.headGlow.position.copy(e);this.headGlow.scale.setScalar(r*9);this.muzzle.position.copy(o);this.muzzle.scale.setScalar(r*1.3*fl);
-    this.light.position.copy(o).addScaledVector(d,Math.min(len*.3,8));this.light.intensity=r*120;this.hl.position.copy(e).addScaledVector(d,-r*2);this.hl.intensity=impact?r*2600:0;return e}}
+    this.headGlow.position.copy(e);this.headGlow.scale.setScalar(r*7);this.muzzle.position.copy(o);this.muzzle.scale.setScalar(r*1.3*fl);
+    this.light.position.copy(o).addScaledVector(d,Math.min(len*.3,8));this.light.intensity=r*70;this.hl.position.copy(e).addScaledVector(d,-r*2);this.hl.intensity=impact?r*1200:0;return e}}
 
 /* ---------------- fulmini (crepitio della carica) ---------------- */
 export class Bolts{
@@ -127,9 +129,11 @@ export class FX{
   dust(p,r){for(let i=0;i<Math.min(14,4+r*2);i++)this.smoke.emit(p.clone().add(V(rand(-r,r),rand(-r*.5,r*.5),rand(-r,r))),V(rand(-2,2),rand(0,2),rand(-2,2)),r*rand(.8,1.4),r*.4,rand(3,6),.5,new THREE.Color(.6,.45,.33),{drag:.8})}
   // sfera di energia (colpo rapido / sfera gigante)
   ball(p,vel,r,col,o={}){const g=new THREE.Group();const core=new THREE.Mesh(this.ballGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(3,3,3)}));core.scale.setScalar(r*.55);
-    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:new THREE.Color(col).multiplyScalar(2.6),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));glow.scale.setScalar(r*(o.big?3:5));
-    g.add(core,glow);g.position.copy(p);this.scene.add(g);const l=new THREE.PointLight(col,r*400,40+r*10,1.3);g.add(l);
-    const b={g,core,glow,v:vel.clone(),r,col:new THREE.Color(col),alive:true,life:o.life||4,owner:o.owner||'player',dmg:o.dmg||10,boom:o.boom||r*3,big:!!o.big,prev:p.clone(),t:0};this.balls.push(b);return b}
+    const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:new THREE.Color(col).multiplyScalar(o.big?.45:2.2),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));glow.scale.setScalar(r*(o.big?3:5));
+    const halo=new THREE.Sprite(new THREE.SpriteMaterial({map:ringTex,color:new THREE.Color(col),transparent:true,opacity:.55,depthWrite:false}));halo.scale.setScalar(r*(o.big?2.6:3));halo.material.opacity=o.big?.95:.55;halo.renderOrder=-1;
+    if(o.big)core.material.color.setRGB(.96,.97,1);
+    g.add(core,glow,halo);g.position.copy(p);this.scene.add(g);const l=new THREE.PointLight(col,r*(o.big?80:400),40+r*10,1.3);g.add(l);
+    const b={g,core,glow,halo,home:o.home||null,v:vel.clone(),r,col:new THREE.Color(col),alive:true,life:o.life||4,owner:o.owner||'player',dmg:o.dmg||10,boom:o.boom||r*3,big:!!o.big,prev:p.clone(),t:0};this.balls.push(b);return b}
   killBall(b){b.alive=false;this.scene.remove(b.g)}
   update(dt){this.smoke.update(dt,this.scene);this.fire.update(dt,this.scene);this.spark.update(dt,this.scene);
     for(const l of this.lights)l.intensity*=Math.exp(-dt*(l.userData.k||1)*5);
@@ -137,7 +141,10 @@ export class FX{
       if(k>=1){this.scene.remove(f.m);f.m.material.dispose();this.fireballs.splice(i,1)}}
     for(let i=this.rings.length-1;i>=0;i--){const r=this.rings[i];r.t+=dt;const k=r.t/r.dur;r.m.scale.setScalar(.2+r.s*Math.pow(k,.6));r.m.material.opacity=(r.shell?.25:.7)*(1-k);
       if(k>=1){this.scene.remove(r.m);r.m.material.dispose();this.rings.splice(i,1)}}
-    for(const b of this.balls){if(!b.alive)continue;b.t+=dt;b.prev.copy(b.g.position);b.g.position.addScaledVector(b.v,dt);b.life-=dt;const fl=1+Math.sin(b.t*40)*.08;b.glow.scale.setScalar(b.r*(b.big?3:5)*fl*Math.min(1,b.g.position.distanceTo(this.camera.position)/(b.r*6)));
+    for(const b of this.balls){if(!b.alive)continue;b.t+=dt;b.prev.copy(b.g.position);
+      // la sfera gigante insegue (un po') l'avversario bersaglio
+      if(b.home&&b.home.alive){const w=b.home.pos().sub(b.g.position).normalize().multiplyScalar(b.v.length());b.v.lerp(w,Math.min(1,dt*2.2))}
+      b.g.position.addScaledVector(b.v,dt);b.life-=dt;const fl=1+Math.sin(b.t*40)*.08;b.glow.scale.setScalar(b.r*(b.big?3:5)*fl*Math.min(1,b.g.position.distanceTo(this.camera.position)/(b.r*6)));
       if(Math.random()<dt*40)this.spark.emit(b.g.position.clone().add(V(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(b.r*.5)),V(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(b.r),b.r*.9,-b.r,.3,.7,b.col.clone().multiplyScalar(1.6),{drag:2});
       if(b.life<=0)this.killBall(b)}
     this.balls=this.balls.filter(b=>b.alive);this.flashA=Math.max(0,this.flashA-dt*2.2)}}
