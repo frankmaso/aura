@@ -36,6 +36,24 @@ export class Player{
     this.mark.renderOrder=20;this.mark.visible=false;scene.add(this.mark);
     // aura in primo piano: fasci di luce che scorrono verso l'alto e saette (agganciati alla telecamera)
     this.auraK=0;this.auraG=new THREE.Group();this.auraG.renderOrder=32;scene.add(this.auraG);this.auraBolts=new Bolts(scene,6);this.auraBolts.lines.material.depthTest=false;this.auraBolts.lines.renderOrder=33;
+    // fiamme dell'aura in stile anime, disegnate sullo schermo: strati netti (alone, colore, anima bianca)
+    // che salgono dai bordi e dal basso lasciando libero il centro
+    this.auraQ=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{uT:{value:0},uC:{value:this.color},uI:{value:0},uAsp:{value:1.7},uP:{value:0}},transparent:true,depthWrite:false,depthTest:false,
+      vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}`,
+      fragmentShader:`uniform float uT,uI,uAsp,uP;uniform vec3 uC;varying vec2 vUv;
+        float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+1.),f.x),f.y);}
+        float fb(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n(p);p=p*2.03+7.1;a*=.5;}return v;}
+        void main(){vec2 uv=vUv;float cx=abs(uv.x-.5)*2.;
+          float m=pow(cx,2.4)*1.05+pow(1.-uv.y,3.2)*.95;m*=.8+.35*uP;
+          vec2 q=vec2(uv.x*uAsp*6.5,uv.y*1.1-uT*2.8);
+          float f=fb(q+vec2(fb(q*.6+vec2(0.,uT*.7))*1.4,0.));
+          float sp=(fb(vec2(uv.x*uAsp*13.,uv.y*.7-uT*4.5))-.5)*.5;
+          float v=m+(f-.5)*1.25+sp-.55;
+          float o=smoothstep(0.,.03,v),c1=smoothstep(.17,.2,v),c2=smoothstep(.42,.45,v);
+          vec3 sat=pow(uC,vec3(1.35));vec3 col=mix(sat*.75,sat*1.25+uC*.15,c1);col=mix(col,mix(vec3(1.15),uC,.25),c2);
+          float a=(o*.42+c1*.25+c2*.15)*uI;gl_FragColor=vec4(col,a);}`}));
+    this.auraQ.frustumCulled=false;this.auraQ.renderOrder=34;this.auraQ.visible=false;scene.add(this.auraQ);
     const sg=new THREE.PlaneGeometry(1,1);this.streaks=[];
     for(let i=0;i<46;i++){const m=new THREE.Mesh(sg,new THREE.ShaderMaterial({uniforms:{uC:{value:this.color},uI:{value:0}},transparent:true,depthWrite:false,depthTest:false,blending:THREE.AdditiveBlending,
         vertexShader:`varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -44,10 +62,14 @@ export class Player{
       m.frustumCulled=false;m.renderOrder=32;this.auraG.add(m);const st={m,sp:0,len:0,w:0};this.spawnStreak(st,true);this.streaks.push(st)}}
   spawnStreak(st,any){const sx=Math.random()<.5?-1:1,edge=Math.random()<.75;const x=edge?sx*rand(.55,1.65):rand(-.55,.55);
     st.len=rand(.45,1.3);st.w=rand(.025,.07)*(edge?1:.6);st.sp=rand(2.4,5.5);st.m.position.set(x,any?rand(-1.6,.8):rand(-1.9,-1.3),rand(-2.2,-1.3));st.m.scale.set(st.w,st.len,1);st.m.userData.a=rand(.5,1)*(edge?1:.6)}
-  updAura(dt){const on=this.mode==='aura';this.auraK=clamp(this.auraK+(on?dt*4:-dt*3),0,1);const k=this.auraK;this.auraG.visible=k>0;
+  updAura(dt){const on=this.mode==='aura';this.auraK=clamp(this.auraK+(on?dt*4:-dt*3),0,1);const k=this.auraK;this.auraG.visible=k>0;this.auraQ.visible=k>0;
+    sfx.setLoop(sfx.aura,k*.09,1+Math.sin(this.t*3)*.08);
     if(!k){this.auraBolts.clear();return}
+    // battito: l'aura si gonfia a ondate, con un soffio a ogni colpo
+    const ph=(this.t*1.7)%1,pulse=Math.pow(1-ph,3);if(on&&ph<(this.lastPh??1))sfx.whoosh(.8);this.lastPh=ph;
+    const U=this.auraQ.material.uniforms;U.uT.value+=dt;U.uI.value=k*(.85+.15*Math.sin(this.t*31));U.uP.value=pulse;U.uAsp.value=innerWidth/innerHeight;
     this.auraG.position.copy(this.cam.position);this.auraG.quaternion.copy(this.cam.quaternion);const fl=.8+Math.sin(this.t*23)*.2;
-    for(const st of this.streaks){const m=st.m;m.position.y+=st.sp*dt;m.position.x*=1+dt*.04;if(m.position.y-st.len/2>1)this.spawnStreak(st,false);m.material.uniforms.uI.value=k*fl*m.userData.a}
+    for(const st of this.streaks){const m=st.m;m.position.y+=st.sp*dt*(1+pulse*.8);m.position.x*=1+dt*.04;if(m.position.y-st.len/2>1)this.spawnStreak(st,false);m.material.uniforms.uI.value=k*fl*m.userData.a}
     // saette verticali ai lati: cambiano forma di continuo, a scatti
     this.boltT=(this.boltT||0)-dt;if(this.boltT<=0){this.boltT=rand(.05,.11);
       if(on&&Math.random()<.75){const pr=[];const n=1+(Math.random()*3|0);for(let i=0;i<n;i++){const sx=Math.random()<.5?-1:1,x=sx*rand(.7,1.5),z=rand(-2,-1.5);
@@ -225,7 +247,8 @@ export class Player{
   // punto davanti alla telecamera in coordinate locali (x destra, y su, z avanti negativo)
   camPt(x,y,z){return V(x,y,z).applyMatrix4(this.cam.matrixWorld)}
   auraBurst(){if(this.t-(this.auraT||-9)<1.2)return;this.auraT=this.t;this.text('Aura!','',this.color.clone().lerp(new THREE.Color(1,1,1),.3).getStyle());
-    sfx.release(.7);this.fx.onShake&&this.fx.onShake(.45);this.fx.flashA=Math.max(this.fx.flashA,.25);
+    sfx.release(.7);this.fx.onShake&&this.fx.onShake(.6);this.fx.flashA=Math.max(this.fx.flashA,.3);
+    {const c=this.cam.position;this.fx.shock(V(c.x,0,c.z-1),this.world.hAt(c.x,c.z-1),26,this.color)}
     const up=V(0,1,0).applyQuaternion(this.cam.quaternion),c=this.color.clone().multiplyScalar(2.2);
     for(let i=0;i<36;i++){const a=rand(0,Math.PI*2),p=this.camPt(Math.cos(a)*.3,-.35+Math.sin(a)*.2,-1.6),v=V(Math.cos(a)*rand(2,6),Math.sin(a)*rand(1,4)+2,rand(-1,1)).applyQuaternion(this.cam.quaternion);
       this.fx.spark.emit(p,v,rand(.01,.025),0,rand(.3,.6),1,i%5?c:new THREE.Color(2.5,2.5,2.5),{drag:1.5})}}
@@ -234,5 +257,5 @@ export class Player{
     const n=Math.min(6,Math.floor(dt*60+Math.random()));for(let i=0;i<n;i++){const x=rand(-1.5,1.5),p=this.camPt(x,rand(-1,-.5),rand(-1.8,-1.1));
       this.fx.spark.emit(p,V(-x*.15,rand(2.5,4.5),0).applyQuaternion(q),rand(.01,.022),0,rand(.25,.5),1,Math.random()<.3?new THREE.Color(2.4,2.4,2.4):col.clone().multiplyScalar(2.2),{drag:.4,g:-2})}}
   killSphere(){if(this.sphere){this.scene.remove(this.sphere.g);this.sphere=null}this.bolts.clear();this.mark.visible=false}
-  endAll(){if(this.mode==='beam')this.endBeam(false);this.killSphere();this.dropHeld();this.mark.visible=false;this.mode='idle';this.charge=0;this.orb.visible=this.orbCore.visible=false;this.orbLight.intensity=0;sfx.setLoop(sfx.charge,0);sfx.setLoop(sfx.beam,0)}
+  endAll(){if(this.mode==='beam')this.endBeam(false);this.killSphere();this.dropHeld();this.mark.visible=false;this.mode='idle';this.charge=0;this.orb.visible=this.orbCore.visible=false;this.orbLight.intensity=0;sfx.setLoop(sfx.charge,0);sfx.setLoop(sfx.beam,0);sfx.setLoop(sfx.aura,0);this.auraK=0;this.auraG.visible=this.auraQ.visible=false;this.auraBolts.clear()}
   reset(){this.endAll();this.ki=100;this.hp=this.maxHp;this.used=new Set();this.recent=[];this.struggle=null}}

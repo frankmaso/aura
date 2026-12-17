@@ -12,7 +12,7 @@ import {FX} from './fx.js';
 import {Player,TECNICHE} from './poteri.js';
 import {Fighter,Struggle,AVVERSARI} from './nemici.js';
 import * as Mano from './mano.js';
-const VERSIONE='0.2.3';
+const VERSIONE='0.2.4';
 const isTouch=matchMedia('(pointer:coarse)').matches;
 
 /* ---------------- renderer ---------------- */
@@ -70,7 +70,7 @@ function updHud(dt,inp){
   {const e=foes[0],t=$('#tgt');if(e&&e.alive&&G.state==='play'){const v=e.pos().project(camera),beh=v.z>1;let x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;const off=beh||x<20||x>innerWidth-20||y<20||y>innerHeight-20;
     if(beh){x=innerWidth-x;y=innerHeight-y}x=clamp(x,30,innerWidth-30);y=clamp(y,90,innerHeight-30);t.style.display='block';t.style.left=x+'px';t.style.top=y+'px';t.className=off?'off':(e.state==='charge'||e.state==='sky'?'warn':'')}else t.style.display='none'}
   $('#chargeT').textContent=player.mode==='charge'?`Carica ${Math.round(player.charge/1.25*100)}%`+' — apri le mani e spingi avanti':player.mode==='sphere'?(inp.mouse?'Sfera: lascia Q per lanciarla':'Sfera: abbassa le mani di scatto per scagliarla'):player.mode==='disc'?(inp.mouse?'Disco: lascia F per lanciarlo':'Disco: spingi la mano in avanti per lanciarlo'):'';
-  $('#auraV').style.opacity=player.mode==='aura'?.5+Math.sin(performance.now()/90)*.12:player.mode==='charge'?player.charge*.3:player.mode==='beam'?.25:0}
+  $('#auraV').style.opacity=player.mode==='aura'?.22+Math.sin(performance.now()/90)*.06:player.mode==='charge'?player.charge*.3:player.mode==='beam'?.25:0}
 
 /* ---------------- input mouse / tastiera ---------------- */
 const M={x:0,y:-.15,l:false,keys:{},taps:0,ev:[]};

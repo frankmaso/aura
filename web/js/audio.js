@@ -8,7 +8,7 @@ export class Sfx{
     const len=c.sampleRate*3,buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;this.nbuf=buf;
     // rumore marrone (più cupo) per vento e boati
     const bb=c.createBuffer(1,len,c.sampleRate),bd=bb.getChannelData(0);let l=0;for(let i=0;i<len;i++){l=(l+.02*(Math.random()*2-1))/1.02;bd[i]=l*3.5}this.bbuf=bb;
-    this.charge=this.loop(110,'sawtooth',500);this.beam=this.loop(70,'sawtooth',900,true);this.wind=this.windLoop();
+    this.charge=this.loop(110,'sawtooth',500);this.beam=this.loop(70,'sawtooth',900,true);this.wind=this.windLoop();this.aura=this.loop(48,'sawtooth',260,true);
   }
   loop(f,type,cut,noisy){const c=this.ctx,o1=c.createOscillator(),o2=c.createOscillator(),fl=c.createBiquadFilter(),g=c.createGain();
     o1.type=o2.type=type;o1.frequency.value=f;o2.frequency.value=f*1.5;fl.type='lowpass';fl.frequency.value=cut;fl.Q.value=4;g.gain.value=0;
@@ -31,6 +31,8 @@ export class Sfx{
     this.tone('sine',90,24,1+size*.06,v*.9,del)}
   blast(){this.tone('sawtooth',900,180,.18,.12);this.noise(.22,'bandpass',3000,700,2,.25)}
   zap(){this.tone('square',2400,900,.06,.04)}
+  // soffio dell'aura a ogni battito
+  whoosh(v=1){this.noise(.4,'bandpass',350,1500,.9,.22*v)}
   crackle(){this.noise(.05,'highpass',5000,3000,1,.12)}
   release(p){this.noise(.6,'bandpass',300,2400,1.1,.6*p+.2);this.tone('sawtooth',60,140,.5,.25*p+.1)}
   hurt(){this.tone('square',160,55,.28,.18);this.noise(.25,'lowpass',800,200,1,.35)}

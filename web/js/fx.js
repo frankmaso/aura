@@ -132,6 +132,10 @@ export class FX{
       this.spark.emit(p.clone(),d.multiplyScalar(size*rand(2,6)+5),rand(.15,.35)*Math.sqrt(size),0,rand(.8,2.2),1,new THREE.Color(2.5,1.2,.4),{drag:.4,g:9.8})}
     this.flashA=Math.max(this.flashA,clamp(size*12/(dist+8),0,.85));
     if(this.onShake)this.onShake(clamp(size*7/(dist+6),0,1.2));if(this.onBoom)this.onBoom(size,dist)}
+  // onda d'urto a terra (accensione dell'aura): anello luminoso + polvere che si allarga
+  shock(p,ground,size,col){const rg=new THREE.Mesh(this.ringGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(col).multiplyScalar(1.6),transparent:true,opacity:.7,blending:THREE.AdditiveBlending,depthWrite:false}));
+    rg.position.set(p.x,ground+.3,p.z);this.scene.add(rg);this.rings.push({m:rg,t:0,dur:.7,s:size});
+    for(let i=0;i<28;i++){const a=i/28*Math.PI*2,d=V(Math.cos(a),0,Math.sin(a));this.smoke.emit(V(p.x+d.x*2,ground+.4,p.z+d.z*2),d.multiplyScalar(rand(9,14)).setY(rand(.5,1.5)),rand(1,1.8),1.5,rand(1.2,2),.45,new THREE.Color(.62,.48,.36),{drag:1.6})}}
   dust(p,r){for(let i=0;i<Math.min(14,4+r*2);i++)this.smoke.emit(p.clone().add(V(rand(-r,r),rand(-r*.5,r*.5),rand(-r,r))),V(rand(-2,2),rand(0,2),rand(-2,2)),r*rand(.8,1.4),r*.4,rand(3,6),.5,new THREE.Color(.6,.45,.33),{drag:.8})}
   // sfera di energia (colpo rapido / sfera gigante)
   ball(p,vel,r,col,o={}){const g=new THREE.Group();const core=new THREE.Mesh(this.ballGeo,new THREE.MeshBasicMaterial({color:new THREE.Color(3,3,3)}));core.scale.setScalar(r*.55);
