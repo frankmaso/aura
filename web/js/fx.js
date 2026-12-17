@@ -94,6 +94,12 @@ export class Bolts{
       const b=V(rand(-1,1),rand(-1,1),rand(-1,1)).normalize().multiplyScalar(r*rand(1,2.2)).add(c);
       for(let s=1;s<=8;s++){const t=s/8,p=a.clone().lerp(b,1/(9-s)).add(V(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(r*.18*(1-t*.5)));
         P[k++]=a.x;P[k++]=a.y;P[k++]=a.z;P[k++]=p.x;P[k++]=p.y;P[k++]=p.z;a=p}}
+    this.g.attributes.position.needsUpdate=true}
+  // saette lungo segmenti dati (da a verso b, spezzate)
+  strike(pairs,col,jit){if(col)this.mat.color.copy(col);this.pos.fill(0);let k=0;const P=this.pos;
+    for(const [a0,b] of pairs.slice(0,this.n)){let a=a0.clone();const L=a0.distanceTo(b);
+      for(let s=1;s<=8;s++){const p=s===8?b.clone():a0.clone().lerp(b,s/8).add(V(rand(-1,1),rand(-1,1),rand(-1,1)).multiplyScalar(L*jit));
+        P[k++]=a.x;P[k++]=a.y;P[k++]=a.z;P[k++]=p.x;P[k++]=p.y;P[k++]=p.z;a=p}}
     this.g.attributes.position.needsUpdate=true}}
 
 /* ---------------- gestore degli effetti ---------------- */

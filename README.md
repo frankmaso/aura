@@ -21,9 +21,9 @@ node scripts/anteprima.mjs    # copia per l'anteprima Claude in dist-anteprima/ 
 | Colpo Rapido | **pugno chiuso**: nella mano si accende il colpo (pronto per 1 s); **apri la mano** e parte subito | tasto destro |
 | Raffica | colpi rapidi **alternando le due mani** (4 in 2,5 s) | destro ripetuto |
 | Disco Tagliente | **pugno con l'indice verso l'alto**: sopra il dito si forma un disco che gira; **spingi la mano in avanti** (o fai un movimento deciso) per lanciarlo. Taglia di netto le colonne di roccia: la parte sopra scivola via | F (tieni premuto, rilascia) |
-| Sfera Titanica | due mani aperte **sopra la testa**: cresce finché le tieni su, e un cerchio a terra mostra dove cadrà (in combattimento segue l'avversario). **Abbassa le mani di scatto** e si schianta sul bersaglio | Q (tieni premuto, rilascia) |
+| Sfera Titanica | due mani aperte **sopra la testa, vicine fino a toccarsi** (con le mani in alto la coppa dell'onda non scatta): cresce finché le tieni su, e un cerchio a terra mostra dove cadrà (in combattimento segue l'avversario). **Abbassa le mani di scatto** e si schianta sul bersaglio | Q (tieni premuto, rilascia) |
 | Guardia | due pugni vicini davanti al viso: riduce i danni dell'80% | Spazio |
-| Aura! | due pugni lontani, ai fianchi: sprigioni l'aura del tuo colore (energia sfavillante davanti agli occhi) e ricarichi l'energia, ma sei più esposto | R |
+| Aura! | due pugni lontani, ai fianchi: sprigioni l'aura del tuo colore (fasci di luce che salgono e saette davanti agli occhi) e ricarichi l'energia, ma sei più esposto | R |
 | Scontro di onde | quando la tua onda incontra quella nemica: pompa le mani avanti e indietro | clic rapidi / Spazio |
 
 Il voto della tecnica (debole / buona / perfetta) premia la carica lunga e la spinta piena.

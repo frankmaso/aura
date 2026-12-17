@@ -64,22 +64,30 @@ export const Calib={active:false,step:0,n:0,S:[[],[],[]],done:null,
 
 /* ---------- riconoscitore delle pose energetiche ----------
    Pose a due mani:  coppa (mani unite a coppa: carica l'onda) · spinta (mani unite, palmi aperti avanti: rilascio)
-                     sfera (due mani aperte sopra la testa) · guardia (due pugni vicini) · carica (due pugni lontani)
+                     sfera (mani aperte sopra la testa, vicine fino a toccarsi) · guardia (due pugni vicini) · carica (due pugni lontani)
    Mano singola:     colpo (pugno = colpo pronto, poi mano aperta = parte)
                      disco (pugno con l'indice verso l'alto: il disco si forma; mano spinta avanti = lancio)
    Eventi: colpo · lancio (disco) · schianto (mani abbassate di scatto dopo la sfera) */
 export const I={seen:false,n:0,pose:'nessuna',raw:'nessuna',pc:0,since:0,aim:{x:0,y:-.1},hands:[],dito:null,events:[],side:false,push:1,base:0,pump:0,
   slots:[{x:.3,fc:0,armT:-9,ptT:-9,seen:-9},{x:.7,fc:0,armT:-9,ptT:-9,seen:-9}],ptC:0,last:-9,status:'—',
-  disco:null,upC:0,D:{hold:false,base:0,last:null,lostT:0},S:{y0:0,drop:null,lastY:0}};
+  disco:null,upC:0,sfEnd:-9,D:{hold:false,base:0,last:null,lostT:0},S:{y0:0,drop:null,lastY:0}};
 export const sens={v:store.get('sens',1.15)};
-function rawPose(hs){
+function rawPose(hs,now){
   if(hs.length<2)return hs.length?'libera':'nessuna';
   const [a,b]=hs,s=(a.size+b.size)/2,d=Math.hypot((a.cx-b.cx)*a.asp,a.cy-b.cy)/s,sa=a.st,sb=b.st;
-  const open=h=>h.st==='open',fist=h=>h.st==='fist';
-  if(open(a)&&open(b)&&a.cy<.34&&b.cy<.34)return'sfera';
+  const open=h=>h.st==='open',fist=h=>h.st==='fist',my=(a.cy+b.cy)/2;
+  // L'ALTEZZA separa le due tecniche: mani in alto = Sfera Titanica, all'altezza del petto o sotto = Onda.
+  // Sfera: mani aperte sopra la testa, vicine fino a toccarsi (una volta partita si tollera un po' di più)
+  // l'onda già partita si guida anche alzando le mani: resta spinta
+  if(I.pose==='spinta'&&a.st==='open'&&b.st==='open'&&d<3.6&&(a.nz+b.nz)/2>.45)return'spinta';
+  const inS=I.pose==='sfera',high=inS?my<.46:a.cy<.4&&b.cy<.4;
+  if(high&&!fist(a)&&!fist(b)&&(open(a)||open(b))&&d<(inS?3.8:2.8))return'sfera';
   const together=d<3.3;
   if(fist(a)&&fist(b))return together?'guardia':'carica';
-  if(together){const facing=(a.nz+b.nz)/2>.55;if(open(a)&&open(b)&&facing)return'spinta';if(sa!=='open'||sb!=='open'||!facing)return'coppa'}
+  if(together){const facing=(a.nz+b.nz)/2>.55;
+    // spinta: già partita vale a ogni altezza (per guidare l'onda); la coppa solo con le mani basse
+    if(open(a)&&open(b)&&facing&&(I.pose==='spinta'||my>=.4))return'spinta';
+    if((sa!=='open'||sb!=='open'||!facing)&&my>=.4&&I.pose!=='sfera'&&now-I.sfEnd>.8)return'coppa'}
   return'libera'}
 function processHands(res){
   const lms=res.landmarks||[],wls=res.worldLandmarks||[],now=performance.now()/1000;
@@ -99,7 +107,7 @@ function processHands(res){
   // pompaggio (per lo scontro di onde): quanto si muovono avanti-indietro le mani
   const s0=hs.reduce((a,h)=>a+h.size,0)/hs.length,c0=hs.reduce((a,h)=>a+h.cx,0)/hs.length,c1=hs.reduce((a,h)=>a+h.cy,0)/hs.length;
   if(I._s){I.pump+=Math.min(.25,Math.abs(s0-I._s)/s0*1.4+Math.hypot(c0-I._cx,c1-I._cy)*1.2)}I._s=s0;I._cx=c0;I._cy=c1;
-  const raw=rawPose(hs);
+  const raw=rawPose(hs,now);
   if(raw===I.raw)I.pc++;else{I.raw=raw;I.pc=1}
   if(I.pc>=2||raw==='libera'&&I.pc>=1)setPose(raw,now);
   const together=I.pose==='coppa'||I.pose==='spinta'||I.pose==='guardia';
@@ -131,8 +139,8 @@ function processHands(res){
     else if(now-D.lostT>1.2){D.hold=false;I.disco=null}}
   // sfera: si lancia abbassando le mani di scatto
   const S=I.S,my=c1;S.lastY=my;
-  if(I.pose==='sfera'){S.y0=my;S.drop=null}
-  else if(S.y0&&!S.drop&&I.since===now&&I.pose!=='sfera')S.drop={t:now,y0:S.y0};
+  if(I.pose==='sfera'&&raw==='sfera'){S.y0=my;S.drop=null}
+  else if(S.y0&&!S.drop&&raw!=='sfera')S.drop={t:now,y0:S.y0};
   if(S.drop){if(my-S.drop.y0>.16){I.events.push({t:'schianto'});S.drop=null;S.y0=0}else if(now-S.drop.t>.7){S.drop=null;S.y0=0}}
   // mira: centro delle mani coinvolte
   let ax=c0,ay=c1;if(I.dito){ax=I.dito.x;ay=I.dito.y}
@@ -144,7 +152,7 @@ function processHands(res){
   else if(I.pose!=='spinta')I.base=0;
   chips(hs);
   I.status={nessuna:'—',libera:'mani libere',coppa:'coppa: carica',spinta:'spinta!',sfera:'mani in alto',guardia:'guardia',carica:'aura!'}[I.pose]+(I.disco?' · disco':I.dito?' · indice teso':'')+(hs.some(h=>h.armed)?' · colpo pronto':'')}
-function setPose(p,now){if(p!==I.pose){I.pose=p;I.since=now}}
+function setPose(p,now){if(p!==I.pose){if(I.pose==='sfera')I.sfEnd=now;I.pose=p;I.since=now}}
 export function aimTick(dt){if(!I.aimT)return;const k=1-Math.exp(-dt*14);I.aim.x=lerp(I.aim.x,I.aimT.x,k);I.aim.y=lerp(I.aim.y,I.aimT.y,k)}
 
 /* etichette vicino alle mani */
