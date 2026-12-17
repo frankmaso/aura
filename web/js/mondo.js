@@ -49,6 +49,8 @@ function makeSky(){const u={uTime:{value:0},uSun:{value:SUN_DIR.clone()}};
 
 /* ------------------------------ terreno ------------------------------ */
 const S=1100,N=230,ST=S/N;
+// zona del giocatore (bordo della mesa, telecamera in 0,-3.5)
+const SAFE={x:0,z:-3.5,r:9};
 function baseH(x,z){
   // altopiano del giocatore (bordo verso la valle in -z)
   const dm=Math.hypot(x*.85,(z-9)*1.0);let h=26*(1-smooth(clamp((dm-13)/7,0,1)));
@@ -67,7 +69,7 @@ function makeTerrain(){
   g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('heat',new THREE.BufferAttribute(heat,1));
   g.computeVertexNormals();
   const mesh=new THREE.Mesh(g,rockMaterial({sand:true,vc:true,heat:true}));mesh.receiveShadow=true;mesh.castShadow=true;
-  return{mesh,g,hf,pos,col,heat,n1}}
+  return{mesh,g,hf,h0:hf.slice(),pos,col,heat,n1}}
 
 /* ---------------- formazioni rocciose (pezzi distruttibili) ---------------- */
 function jitterGeo(geo,a,seed){const p=geo.attributes.position;const v=new THREE.Vector3();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=noise2(v.x*2.1+seed,v.z*2.1+v.y*1.3)*a;v.multiplyScalar(1+n);p.setXYZ(i,v.x,v.y,v.z)}geo.computeVertexNormals();return geo}
@@ -125,7 +127,10 @@ export class World{
   crater(x,z,r,depth,heat=1){const T=this.T,n1=T.n1,ix0=Math.max(0,Math.floor((x-r*1.4+S/2)/ST)),ix1=Math.min(N,Math.ceil((x+r*1.4+S/2)/ST)),iz0=Math.max(0,Math.floor((z-r*1.4+S/2)/ST)),iz1=Math.min(N,Math.ceil((z+r*1.4+S/2)/ST));
     for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){const i=iz*n1+ix,vx=-S/2+ix*ST,vz=-S/2+iz*ST,d=Math.hypot(vx-x,vz-z)/r;if(d>1.4)continue;
       let dh=0;if(d<1)dh=-depth*(1-d*d)*(.85+.3*noise2(vx*.3,vz*.3));else dh=depth*.22*Math.sin((d-1)/.4*Math.PI);
-      T.hf[i]=Math.max(-25,T.hf[i]+dh);T.pos[i*3+1]=T.hf[i];
+      // vicino al giocatore il terreno non cambia (niente muri davanti alla telecamera);
+      // i bordi non si accumulano: al massimo 0,6 m sopra il terreno originale
+      const ds=Math.hypot(vx-SAFE.x,vz-SAFE.z);if(ds<SAFE.r)continue;if(ds<SAFE.r+10)dh*=(ds-SAFE.r)/10;
+      T.hf[i]=dh>0?Math.max(T.hf[i],Math.min(T.hf[i]+dh,T.h0[i]+.6)):Math.max(-25,T.hf[i]+dh);T.pos[i*3+1]=T.hf[i];
       const sc=d<1.15?clamp(1.2-d,0,1)*.8:0;if(sc>0){for(let k=0;k<3;k++)T.col[i*3+k]=Math.max(.12,T.col[i*3+k]*(1-sc*.55))}
       if(d<.75&&heat>0){const hv=Math.min(1,(T.heat[i]||0)+heat*(1-d/.75));T.heat[i]=hv;this.hot.set(i,hv)}}
     T.g.attributes.position.needsUpdate=true;T.g.attributes.color.needsUpdate=true;T.g.attributes.heat.needsUpdate=true;this.dirtyN=true;

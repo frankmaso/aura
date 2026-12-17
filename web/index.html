@@ -101,10 +101,15 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
 #side{position:fixed;right:12px;top:72px;display:none;flex-direction:column;gap:8px;z-index:6}#side.on{display:flex}
 #side button{font-size:14px;min-height:38px;padding:6px 12px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#ruota{display:none;position:fixed;inset:0;z-index:999;background:#1a120c;color:#f3e6d6;font-family:Oxanium,sans-serif;align-items:center;justify-content:center;flex-direction:column;gap:18px;text-align:center;padding:30px}
+#ruota svg{width:90px;height:90px;animation:ruo 2s ease-in-out infinite}
+@keyframes ruo{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#ruota{display:flex}}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 </head>
 <body>
+<div id="ruota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg><div style="font-size:22px">Ruota il telefono in orizzontale</div><div style="opacity:.7">Aura si gioca con lo schermo in orizzontale.</div></div>
 <canvas id="c" aria-label="Scena di gioco 3D"></canvas>
 <video id="vid" playsinline muted></video>
 <div id="auraV"></div>

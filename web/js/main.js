@@ -12,7 +12,7 @@ import {FX} from './fx.js';
 import {Player,TECNICHE} from './poteri.js';
 import {Fighter,Struggle,AVVERSARI} from './nemici.js';
 import * as Mano from './mano.js';
-const VERSIONE='0.1.0';
+const VERSIONE='0.1.1';
 const isTouch=matchMedia('(pointer:coarse)').matches;
 
 /* ---------------- renderer ---------------- */
