@@ -143,14 +143,14 @@ function processHands(res){
   else if(I.pose==='spinta'){I.push=I.base?s0/I.base:1}
   else if(I.pose!=='spinta')I.base=0;
   chips(hs);
-  I.status={nessuna:'—',libera:'mani libere',coppa:'coppa: carica',spinta:'spinta!',sfera:'mani in alto',guardia:'guardia',carica:'concentrazione'}[I.pose]+(I.disco?' · disco':I.dito?' · indice teso':'')+(hs.some(h=>h.armed)?' · colpo pronto':'')}
+  I.status={nessuna:'—',libera:'mani libere',coppa:'coppa: carica',spinta:'spinta!',sfera:'mani in alto',guardia:'guardia',carica:'aura!'}[I.pose]+(I.disco?' · disco':I.dito?' · indice teso':'')+(hs.some(h=>h.armed)?' · colpo pronto':'')}
 function setPose(p,now){if(p!==I.pose){I.pose=p;I.since=now}}
 export function aimTick(dt){if(!I.aimT)return;const k=1-Math.exp(-dt*14);I.aim.x=lerp(I.aim.x,I.aimT.x,k);I.aim.y=lerp(I.aim.y,I.aimT.y,k)}
 
 /* etichette vicino alle mani */
 const hcEl=[$('#hc0'),$('#hc1')];let chipsOn=true;
 export function showChips(v){chipsOn=v;if(!v)hcEl.forEach(e=>e.style.display='none')}
-function chips(hs){const lab={nessuna:'',libera:'',coppa:'Coppa',spinta:'Spinta',sfera:'Sfera',guardia:'Guardia',carica:'Concentrazione'}[I.pose];
+function chips(hs){const lab={nessuna:'',libera:'',coppa:'Coppa',spinta:'Spinta',sfera:'Sfera',guardia:'Guardia',carica:'Aura!'}[I.pose];
   hcEl.forEach((el,i)=>{const h=hs[i];if(!h||!chipsOn){el.style.display='none';return}
     let t=lab,c=I.pose;if(!t){t=h.point?(h.up?'Disco':'Indice'):h.armed?'Colpo pronto':{fist:'Pugno',open:'Aperta',grip:'Coppa',mid:'—'}[h.st];c=h.point?'dito':h.armed?'armato':h.st}
     el.style.display='block';el.textContent=t;el.className='hc '+c;el.style.left=(h.cx*innerWidth)+'px';el.style.top=(h.cy*innerHeight)+'px'})}

@@ -30,7 +30,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #msg small{display:block;font-size:clamp(15px,2.2vw,21px);font-weight:500;color:var(--dim);margin-top:10px;text-shadow:0 1px 8px #000}
 #flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0}
 #hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(255,30,10,.75));opacity:0}
-#auraV{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at 50% 120%,var(--acc) 0%,transparent 55%),radial-gradient(ellipse at 50% 50%,transparent 60%,var(--acc) 140%);mix-blend-mode:screen}
+#auraV{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at 50% 125%,var(--acc) 0%,transparent 50%),radial-gradient(ellipse at 50% 50%,transparent 52%,var(--acc) 120%);mix-blend-mode:screen}
 #ret{position:fixed;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;display:none}
 #ret.on{display:block}#ret circle{fill:none}
 #tgt{position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid rgba(255,120,90,.85);border-radius:8px;pointer-events:none;display:none;box-shadow:0 0 10px rgba(255,80,40,.6)}#tgt.warn{border-color:#fff;animation:blink .25s ease-in-out infinite alternate}#tgt.off{border-radius:50%;width:26px;height:26px;margin:-13px 0 0 -13px;background:rgba(255,90,60,.6)}
@@ -145,7 +145,7 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
     <label>Sensibilità <input type="range" id="sens" min="0.8" max="1.6" step="0.05" value="1.15"></label>
     <button id="recal" type="button" style="min-height:34px;padding:4px 12px;font-size:13px">Ricalibra le mani</button>
   </div>
-  <p class="note">Mettiti a circa un metro e mezzo dalla webcam, con buona luce: devono vedersi bene tutte e due le mani, anche sopra la testa.<br>Mouse: tieni premuto il tasto sinistro per caricare l'onda e rilascia per lanciarla · destro: colpo · F: disco (tieni premuto, lascia per lanciare) · Q: sfera (tieni premuto, lascia per scagliarla) · Spazio: guardia · R: concentrazione · Esc: pausa.</p>
+  <p class="note">Mettiti a circa un metro e mezzo dalla webcam, con buona luce: devono vedersi bene tutte e due le mani, anche sopra la testa.<br>Mouse: tieni premuto il tasto sinistro per caricare l'onda e rilascia per lanciarla · destro: colpo · F: disco (tieni premuto, lascia per lanciare) · Q: sfera (tieni premuto, lascia per scagliarla) · Spazio: guardia · R: aura · Esc: pausa.</p>
 </div></div>
 <div class="screen" id="menu"><div class="card">
   <h1 style="font-size:clamp(40px,7vw,72px)">AURA</h1>

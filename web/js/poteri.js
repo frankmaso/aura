@@ -12,7 +12,7 @@ export const TECNICHE={
   disco:{nome:'Disco Tagliente',gesto:'Pugno con l\'indice verso l\'alto: sopra il dito si forma il disco. Spingi la mano avanti per lanciarlo'},
   sfera:{nome:'Sfera Titanica',gesto:'Mani aperte sopra la testa per farla crescere, poi abbassale di scatto: si schianta sul bersaglio'},
   guardia:{nome:'Guardia',gesto:'Due pugni vicini davanti al viso: para i colpi nemici'},
-  carica:{nome:'Concentrazione',gesto:'Due pugni lontani, ai fianchi: ricarichi l\'energia'}};
+  carica:{nome:'Aura!',gesto:'Due pugni lontani, ai fianchi: sprigioni l\'aura del tuo colore e ricarichi l\'energia'}};
 
 export class Player{
   constructor(scene,camera,world,fx,color){this.scene=scene;this.cam=camera;this.world=world;this.fx=fx;
@@ -78,7 +78,7 @@ export class Player{
         else if(pose==='sfera'){this.mode='sphere';this.sphR=.3;this.sphWait=0;this.sphGo=false;this.makeSphere();this.text(TECNICHE.sfera.nome,'Raccogli energia, poi abbassa le mani di scatto','#ffd27a')}
         else if(inp.disco&&this.cd<=0){this.mode='disc';this.makeHeld()}
         else if(pose==='guardia'){this.mode='guard'}
-        else if(pose==='carica'){this.mode='aura';this.use('carica')}
+        else if(pose==='carica'){this.mode='aura';this.use('carica');this.auraBurst()}
         else this.mode='idle';
         if(this.mode==='guard'&&pose!=='guardia')this.mode='idle';if(this.mode==='aura'&&pose!=='carica')this.mode='idle';
         break;
@@ -110,14 +110,14 @@ export class Player{
       if(Math.random()<dt*20*k)sfx.crackle();
       // particelle risucchiate verso la sfera
       if(Math.random()<dt*30*(.3+k)){const p=o.clone().add(V(rand(-1,1),rand(-1,1),rand(-1,1)).normalize().multiplyScalar(rand(.5,1.2)));this.fx.spark.emit(p,o.clone().sub(p).multiplyScalar(2.5),.05,0,.4,.8,this.color.clone().multiplyScalar(2),{drag:0})}}
-    else if(this.mode!=='sphere'){this.bolts.clear();this.orbLight.intensity=this.mode==='beam'?60:0}
+    else if(this.mode!=='sphere'){if(this.mode!=='aura')this.bolts.clear();this.orbLight.intensity=this.mode==='beam'?60:0}
     sfx.setLoop(sfx.charge,charging?.05+k*.12:this.mode==='sphere'?.08+this.sphR*.02:0,.6+k*1.1);
     // guardia
     const gv=this.mode==='guard'?1:0,u=this.shield.material.uniforms;u.uI.value=lerp(u.uI.value,gv+(this.guardT>0?.8:0),1-Math.exp(-dt*12));u.uT.value+=dt;this.guardT-=dt;
     this.shield.visible=u.uI.value>.02;this.shield.position.copy(this.cam.position).add(this.aimRay({x:0,y:-.05}).multiplyScalar(.15));this.shield.quaternion.copy(this.cam.quaternion);this.shield.rotateX(-Math.PI/2);
     if(this.mode==='guard'){this.spend(dt*3);this.use('guardia')}
-    // aura: ricarica e sassi che si sollevano
-    if(this.mode==='aura'){this.ki=Math.min(100,this.ki+dt*30);if(Math.random()<dt*10){const a=rand(-1.4,1.4),d=rand(3,9),c=this.cam.position,x=c.x+Math.sin(a)*d,z=c.z-Math.cos(a)*d;
+    // aura: ricarica, energia sfavillante in primo piano e sassi che si sollevano
+    if(this.mode==='aura'){this.auraFx(dt);this.ki=Math.min(100,this.ki+dt*30);if(Math.random()<dt*10){const a=rand(-1.4,1.4),d=rand(3,9),c=this.cam.position,x=c.x+Math.sin(a)*d,z=c.z-Math.cos(a)*d;
       this.fx.smoke.emit(V(x,this.world.hAt(x,z)+.2,z),V(rand(-.5,.5),rand(1,3),rand(-.5,.5)),.8,1,2.5,.4,new THREE.Color(.6,.45,.33),{drag:.5});
       this.fx.spark.emit(V(x,this.world.hAt(x,z)+.2,z),V(0,rand(2,5),0),.12,0,1.5,.9,this.color.clone().multiplyScalar(1.5),{drag:.2})}}
     // onda in corso
@@ -202,6 +202,24 @@ export class Player{
       const h=this.world.ray(prev,dir,L+R*.3),end=h.hit||D.t>2.6;
       if(h.hit){this.fx.explode(h.p,2.5+D.k*2,{ground:this.world.hAt(h.p.x,h.p.z),color:this.color});this.world.crater(h.p.x,h.p.z,2.5+D.k*2,1+D.k,1);this.world.blast(h.p,3+D.k*2,.6)}
       if(end){this.scene.remove(D.g);this.discs.splice(i,1)}}}
+  // punto davanti alla telecamera in coordinate locali (x destra, y su, z avanti negativo)
+  camPt(x,y,z){return V(x,y,z).applyMatrix4(this.cam.matrixWorld)}
+  auraBurst(){if(this.t-(this.auraT||-9)<1.2)return;this.auraT=this.t;this.text('Aura!','',this.color.clone().lerp(new THREE.Color(1,1,1),.3).getStyle());
+    sfx.release(.7);this.fx.onShake&&this.fx.onShake(.45);this.fx.flashA=Math.max(this.fx.flashA,.25);
+    const up=V(0,1,0).applyQuaternion(this.cam.quaternion),c=this.color.clone().multiplyScalar(2.2);
+    for(let i=0;i<90;i++){const a=rand(0,Math.PI*2),p=this.camPt(Math.cos(a)*.3,-.35+Math.sin(a)*.2,-1.6),v=V(Math.cos(a)*rand(2,6),Math.sin(a)*rand(1,4)+2,rand(-1,1)).applyQuaternion(this.cam.quaternion);
+      this.fx.spark.emit(p,v,rand(.02,.05),0,rand(.4,.9),1,i%5?c:new THREE.Color(2.5,2.5,2.5),{drag:1.5})}}
+  auraFx(dt){const q=this.cam.quaternion,col=this.color,k=.75+Math.sin(this.t*9)*.25;
+    // scintille che salgono davanti agli occhi
+    const n=Math.min(24,Math.floor(dt*320+Math.random()));for(let i=0;i<n;i++){const x=rand(-1.5,1.5),side=Math.abs(x)/1.5,p=this.camPt(x,rand(-1,-.45)+side*.35,rand(-1.8,-1.05));
+      const v=V(rand(-.3,.3)-x*.2,rand(1.4,3.2),rand(-.2,.2)).applyQuaternion(q);
+      this.fx.spark.emit(p,v,rand(.018,.05),0,rand(.3,.7),1,Math.random()<.2?new THREE.Color(2.4,2.4,2.4):col.clone().multiplyScalar(rand(1.6,2.6)),{drag:.6,g:-1.5})}
+    // lingue di energia ai lati e in basso
+    for(let j=0;j<2;j++)if(Math.random()<dt*35){const sx=Math.random()<.5?-1:1,p=this.camPt(sx*rand(.7,1.5),rand(-1.15,-.75),rand(-2.1,-1.5));
+      this.fx.fire.emit(p,V(sx*-.25,rand(1.8,3),0).applyQuaternion(q),rand(.3,.55),.5,rand(.3,.5),.8*k,col.clone().multiplyScalar(2),{drag:.5})}
+    // scariche elettriche ai bordi
+    if(Math.random()<dt*8){const sx=Math.random()<.5?-1:1;this.bolts.around(this.camPt(sx*rand(1,1.5),rand(-.9,-.3),-1.8),.22,3,col.clone().lerp(new THREE.Color(1,1,1),.5).multiplyScalar(2));sfx.crackle()}
+    else if(Math.random()<dt*10)this.bolts.clear()}
   killSphere(){if(this.sphere){this.scene.remove(this.sphere.g);this.sphere=null}this.bolts.clear();this.mark.visible=false}
   endAll(){if(this.mode==='beam')this.endBeam(false);this.killSphere();this.dropHeld();this.mark.visible=false;this.mode='idle';this.charge=0;this.orb.visible=this.orbCore.visible=false;this.orbLight.intensity=0;sfx.setLoop(sfx.charge,0);sfx.setLoop(sfx.beam,0)}
   reset(){this.endAll();this.ki=100;this.hp=this.maxHp;this.used=new Set();this.recent=[];this.struggle=null}}
