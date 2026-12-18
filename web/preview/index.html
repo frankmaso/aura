@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Aura · Beta 0.3.0</title>
+<meta name="robots" content="noindex">
+<meta name="claude:search" content="Aura: gioco 3D in prima persona in cui si lanciano onde di energia, colpi e sfere luminose con i gesti delle mani davanti alla webcam, oppure con mouse e tastiera. Si distrugge un canyon desertico pieno di guglie di roccia, archi e rovine, con esplosioni, crateri e crolli, e si combatte contro due guerrieri volanti con aura, fino agli scontri tra onde. Ispirato agli anime di combattimento con onde energetiche.">
+<meta name="description" content="Aura: onde di energia, colpi e sfere guidati dalle tue mani davanti alla webcam. Distruggi il canyon o le isole di Lyra e affronta due avversari.">
+<meta name="theme-color" content="#120a06">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preload" href="vendor/fonts/oxanium-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Oxanium';font-style:normal;font-weight:200 800;font-display:swap;src:url(vendor/fonts/oxanium-latin.woff2) format('woff2')}
+:root{--ink:#fff4ea;--dim:#d6bca6;--acc:#49b8ff;--warn:#ff6a3a;--bg:#120a06}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.5 'Oxanium',system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#vid{position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none}
+.hud{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s}.hud.on{opacity:1;background:linear-gradient(#071022b8,transparent 112px)}
+#msg small{width:fit-content;margin-inline:auto;padding:6px 12px;border-radius:8px;background:#071022b8}
+.bars{position:absolute;left:16px;top:14px;width:min(260px,36vw);display:grid;gap:7px}
+.bar span{font-size:13px;color:var(--dim);display:flex;justify-content:space-between;text-shadow:0 1px 4px #000}
+.bar i{display:block;height:9px;border-radius:5px;background:rgba(0,0,0,.35);overflow:hidden;border:1px solid rgba(255,255,255,.15)}
+.bar b{display:block;height:100%;width:100%;background:#5be39a;border-radius:5px;transition:width .12s}
+#kib{background:linear-gradient(90deg,#2a8cff,var(--acc))}
+#info{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;white-space:nowrap;text-shadow:0 1px 8px #000}
+#info b{display:block;font-size:19px}#info span{font-size:14px;color:var(--dim)}
+#ebar{position:absolute;left:50%;top:62px;transform:translateX(-50%);width:min(420px,60vw);display:none}#ebar.on{display:block}
+#ebar span{font-size:13px;color:#ffc9b8;text-shadow:0 1px 4px #000}#ebar i{display:block;height:10px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden;border:1px solid rgba(255,140,110,.4)}#ebar b{display:block;height:100%;background:linear-gradient(90deg,#ff3a2a,#ff8a3a);transition:width .15s}
+#msg{position:fixed;left:0;right:0;top:24%;text-align:center;font-size:clamp(28px,5.4vw,58px);font-weight:800;line-height:1.05;padding:0 16px;text-shadow:0 0 28px rgba(255,170,90,.9),0 2px 6px #000;opacity:0;transition:opacity .35s;pointer-events:none;letter-spacing:.02em}
+#msg small{display:block;font-size:clamp(15px,2.2vw,21px);font-weight:500;color:var(--dim);margin-top:10px;text-shadow:0 1px 8px #000}
+#flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(255,0,0,0) 45%,rgba(255,30,10,.75));opacity:0}
+#auraV{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s;background:radial-gradient(ellipse at 50% 125%,var(--acc) 0%,transparent 50%),radial-gradient(ellipse at 50% 50%,transparent 52%,var(--acc) 120%);mix-blend-mode:screen}
+#ret{position:fixed;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;display:none}
+#ret.on{display:block}#ret circle{fill:none}
+#tgt{position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid rgba(255,120,90,.85);border-radius:8px;pointer-events:none;display:none;box-shadow:0 0 10px rgba(255,80,40,.6)}#tgt.warn{border-color:#fff;animation:blink .25s ease-in-out infinite alternate}#tgt.off{border-radius:50%;width:26px;height:26px;margin:-13px 0 0 -13px;background:rgba(255,90,60,.6)}
+#warn{position:fixed;left:50%;top:30%;transform:translateX(-50%);font-size:22px;font-weight:800;color:#ffd0b8;text-align:center;text-shadow:0 0 18px #ff3a1a,0 2px 4px #000;opacity:0;transition:opacity .2s;pointer-events:none}
+#warn.on{opacity:1;animation:blink .3s ease-in-out infinite alternate}@keyframes blink{to{color:#ff6a3a}}
+#strug{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);width:min(520px,80vw);display:none;text-align:center;pointer-events:none}
+#strug.on{display:block}#strug .t{font-size:24px;font-weight:800;text-shadow:0 0 18px rgba(255,200,120,.9),0 2px 4px #000}
+#strug .tr{position:relative;height:16px;border-radius:8px;margin:8px 0;background:linear-gradient(90deg,var(--acc),#fff 50%,#d04aff);box-shadow:0 0 18px rgba(255,255,255,.35)}
+#strug .tr b{position:absolute;top:-8px;width:8px;height:32px;margin-left:-4px;border-radius:4px;background:#fff;box-shadow:0 0 16px #fff,0 0 30px #ffb060;left:50%}
+#strug .s{font-size:15px;color:var(--dim);text-shadow:0 1px 6px #000}
+/* pannello dei gesti */
+#gest{position:fixed;left:12px;bottom:12px;display:grid;gap:5px;pointer-events:none;opacity:0;transition:opacity .4s}
+#gest.on{opacity:1}
+#gest div{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 5px;border-radius:10px;background:rgba(20,10,4,.55);border:1px solid rgba(255,210,170,.18);font-size:13px;color:var(--dim);transition:background .15s,border-color .15s}
+#gest svg{width:26px;height:26px;flex:none}
+#gest div.act{background:rgba(255,150,60,.35);border-color:#ffb070;color:#fff}
+#gest div.ok::after{content:'✓';color:#7dffb0;margin-left:auto;padding-left:8px;font-weight:800}
+#chargeT{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);font-size:15px;color:var(--dim);text-shadow:0 1px 6px #000;pointer-events:none}
+#cam{position:fixed;right:12px;bottom:12px;width:clamp(130px,17vw,210px);border-radius:10px;overflow:hidden;border:1px solid rgba(255,200,150,.35);display:none;background:#000;z-index:4}
+#cam.on{display:block}#camc{width:100%;display:block}
+#camstat{position:absolute;left:0;right:0;bottom:0;font-size:14px;font-weight:700;padding:4px 8px;background:rgba(0,0,0,.6);color:#fff}
+.hc{position:fixed;left:0;top:0;transform:translate(-50%,-170%);padding:3px 10px;border-radius:12px;font-size:13px;font-weight:700;background:rgba(20,10,4,.72);border:1.5px solid #7f6a5a;color:#e8d4c4;pointer-events:none;display:none;white-space:nowrap;z-index:5}
+.hc.coppa,.hc.grip{border-color:var(--acc);color:#fff}.hc.spinta{border-color:#fff;color:#fff;box-shadow:0 0 12px var(--acc)}.hc.sfera{border-color:#ffd27a;color:#fff1cc}.hc.guardia{border-color:#7dffb0}.hc.carica{border-color:#ffb060}.hc.dito{border-color:#d9b8ff;color:#f0e4ff}.hc.armato{border-color:#fff;color:#fff;box-shadow:0 0 12px var(--acc)}
+.btnbar{position:fixed;right:12px;top:12px;display:none;gap:8px;z-index:6}.btnbar.on{display:flex}
+button{font:600 16px 'Oxanium',system-ui,sans-serif;color:var(--ink);background:rgba(60,30,14,.6);border:1px solid rgba(255,190,140,.5);border-radius:10px;padding:10px 18px;min-height:46px;cursor:pointer;transition:background .15s,transform .1s;position:relative;overflow:hidden}
+button:hover{background:rgba(120,60,24,.75)}button:active{transform:scale(.97)}button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+button.big{font-size:19px;padding:14px 24px;min-height:56px}
+button.main{background:linear-gradient(180deg,#ff9a3a,#d8561a);border-color:#ffd0a0;box-shadow:0 0 24px rgba(255,130,50,.45)}
+button .dw{position:absolute;left:0;bottom:0;height:4px;width:0;background:#fff;box-shadow:0 0 8px #fff}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;z-index:8}
+.screen.on{display:flex}.screen>.card{margin:auto}
+#start,#menu{background:radial-gradient(ellipse at 50% 40%,rgba(18,8,4,.2),rgba(10,5,2,.88) 78%)}
+.card{width:min(860px,100%);text-align:center}
+h1{margin:0;font-size:clamp(52px,10vw,110px);font-weight:800;line-height:1;letter-spacing:.06em;color:#fff6ec;text-shadow:0 0 30px rgba(255,150,60,.9),0 0 80px rgba(73,184,255,.5)}
+.sub{margin:10px auto 18px;color:var(--dim);font-size:clamp(15px,2.2vw,19px);max-width:620px}
+.row{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin:12px 0}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:16px 0 8px;text-align:left}
+.how div{background:rgba(40,18,8,.55);border:1px solid rgba(255,190,140,.22);border-radius:12px;padding:10px 12px;font-size:13px;color:var(--dim)}
+.how b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}.how svg{width:36px;height:36px;display:block;margin-bottom:4px}
+@media(max-width:760px){.how{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.opts{display:flex;flex-wrap:wrap;gap:14px 22px;justify-content:center;align-items:center;margin:12px 0 4px;font-size:14px;color:var(--dim)}
+.sw{display:flex;gap:8px;align-items:center}.sw button{min-height:38px;padding:6px 16px;border-radius:19px;border:2px solid var(--c);color:#fff;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.35),color-mix(in srgb,var(--c) 45%,transparent) 70%)}
+.sw button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 0 2px var(--c),0 0 18px var(--c)}
+input[type=range]{accent-color:#ff9a3a;width:120px}
+#err{color:#ffb4a8;max-width:640px;margin:10px auto 0;font-size:15px}
+.note{font-size:13px;color:#b49a88;margin-top:12px}
+.arenas button{min-width:130px;text-shadow:0 1px 3px #000}
+#lyra{background:linear-gradient(135deg,#133559,#107c76)}
+#canyon{background:linear-gradient(135deg,#50231b,#a34a15)}
+.arenas button[aria-pressed=true]{border-color:white;box-shadow:0 0 0 2px #fff}
+.arenas button[aria-pressed=true]::before{content:"✓ "}
+.modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:18px 0}
+.modes button{display:block;text-align:left;padding:16px 18px;min-height:150px;font-size:14px;font-weight:400;color:var(--dim);line-height:1.4}
+.modes button b{display:block;font-size:21px;color:var(--ink);margin-bottom:4px;font-weight:800}
+.modes button em{display:block;font-style:normal;margin-top:8px;color:#ffd27a;font-size:13px}
+@media(max-width:760px){.modes{grid-template-columns:minmax(0,1fr)}.modes button{min-height:0}}
+#calib{background:rgba(10,5,2,.6)}#calib .card{max-width:480px}
+#calTxt{font-size:24px;font-weight:800;margin:10px 0 4px}
+#calib i{display:block;width:min(340px,76vw);height:8px;margin:14px auto;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+#calib i b{display:block;height:100%;width:0;background:#ffb070;transition:width .1s}
+#calSteps{display:flex;gap:8px;justify-content:center;margin-top:8px}
+#calSteps span{padding:4px 10px;border-radius:10px;border:1px solid #6a4a3a;font-size:13px;color:#b49a88}
+#calSteps span.on{border-color:#ffb070;color:#ffe6d0}#calSteps span.ok{border-color:#5be39a;color:#bff5d6}
+#loading{background:rgba(10,5,2,.85)}#loading i{display:block;width:min(360px,80vw);height:6px;margin:14px auto;border-radius:3px;background:rgba(255,255,255,.12);overflow:hidden}
+#loading b{display:block;height:100%;width:0;background:#ff9a3a;transition:width .2s}
+#over .card{background:rgba(20,10,4,.82);border:1px solid rgba(255,190,140,.35);border-radius:16px;padding:20px 24px;width:min(560px,100%)}
+#over h2{margin:0;font-size:clamp(30px,5vw,44px);line-height:1.05}
+#over .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin:14px 0}
+#over .stats div{background:rgba(255,255,255,.06);border-radius:10px;padding:8px}#over .stats b{display:block;font-size:24px}#over .stats span{font-size:13px;color:var(--dim)}
+#pause{background:rgba(10,5,2,.6);backdrop-filter:blur(3px)}
+#cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 14px #ffb060;pointer-events:none;display:none;z-index:20}
+#cur.on{display:block}
+#side{position:fixed;right:12px;top:72px;display:none;flex-direction:column;gap:8px;z-index:6}#side.on{display:flex}
+#side button{font-size:14px;min-height:38px;padding:6px 12px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#ruota{display:none;position:fixed;inset:0;z-index:999;background:#1a120c;color:#f3e6d6;font-family:Oxanium,sans-serif;align-items:center;justify-content:center;flex-direction:column;gap:18px;text-align:center;padding:30px}
+#ruota svg{width:90px;height:90px;animation:ruo 2s ease-in-out infinite}
+@keyframes ruo{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse){#ruota{display:flex}}
+#mobility,#labPanel{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);padding:8px 14px;background:#061626dc;color:#c5f6ff;border:1px solid #86ddff66;border-radius:12px;font-size:14px;text-align:center}
+#labPanel{display:none;left:14px;transform:none;width:min(34vw,310px);line-height:1.4;z-index:5}
+.lab #labPanel{display:grid;gap:7px}
+.lab #cam{width:min(30vw,40vh,330px)}
+.lab #gest{display:none}
+#metrics{color:#ffd27a}
+#calHead[hidden]{display:none}
+@media(max-height:500px){
+  #gest{transform:scale(.72);transform-origin:bottom left}
+  #mobility,#labPanel{font-size:12px;padding:6px;bottom:6px}
+  #mobility{max-width:29vw}
+  .btnbar button,#side button,#calHead{font-size:12px;min-height:30px;padding:5px 8px}
+  #side{top:50px}
+  .bars{width:24vw}
+  #info span{font-size:11px}
+  #camstat{font-size:11px}
+}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="ruota"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="11" y1="18.5" x2="13" y2="18.5"/></svg><div style="font-size:22px">Ruota il telefono in orizzontale</div><div style="opacity:.7">Aura si gioca con lo schermo in orizzontale.</div></div>
+<canvas id="c" aria-label="Scena di gioco 3D"></canvas>
+<video id="vid" playsinline muted></video>
+<div id="auraV"></div>
+<aside id="labPanel"><strong>Prova i movimenti</strong><span id="guide"></span><span id="metrics"></span><button id="calHead" type="button">Calibra fronte</button></aside>
+<div class="hud" id="hud">
+  <div id="mobility"></div>
+  <div class="bars">
+    <div class="bar" id="hpbar"><span>Vita <em id="hpt">100</em></span><i><b id="hpb"></b></i></div>
+    <div class="bar"><span>Energia <em id="kit">100</em></span><i><b id="kib"></b></i></div>
+  </div>
+  <div id="info"><b id="mname">Canyon libero</b><span id="mstat"></span></div>
+  <div id="ebar"><span id="ename">Avversario</span><i><b id="eb"></b></i></div>
+</div>
+<svg id="ret" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="13" stroke="rgba(255,255,255,.85)" stroke-width="2"/><circle id="retC" cx="32" cy="32" r="22" stroke="#49b8ff" stroke-width="4" stroke-dasharray="0 200" transform="rotate(-90 32 32)"/><circle cx="32" cy="32" r="2" fill="#fff"/></svg>
+<div id="tgt"></div><div id="flash"></div><div id="hurt"></div>
+<div id="msg"></div>
+<div id="warn"></div>
+<div id="strug"><div class="t">SCONTRO DI ONDE</div><div class="tr"><b id="strugB"></b></div><div class="s" id="strugS">Spingi!</div></div>
+<div id="gest" aria-hidden="true"></div>
+<div id="chargeT"></div>
+<div id="cam"><canvas id="camc" width="240" height="180"></canvas><div id="camstat">Mani: —</div></div>
+<div class="hc" id="hc0"></div><div class="hc" id="hc1"></div>
+<div id="cur"></div>
+<div class="btnbar" id="btnbar"><button id="pauseBtn" type="button">Pausa</button><button id="menuBtn" type="button">Menu</button></div>
+<div id="side"><button id="resetBtn" type="button">Ricrea l’arena</button><button id="infBtn" type="button" aria-pressed="true">Energia infinita: sì</button></div>
+
+<div class="screen on" id="start"><div class="card">
+  <h1>AURA</h1>
+  <p class="sub">Raccogli l'energia tra le mani e scatenala: onde, colpi e sfere guidati dai tuoi gesti davanti alla webcam. Esplora due arene distruttibili, poi affronta due avversari.</p>
+  <div class="row"><button class="big main" id="bHand" type="button">Gioca con le mani (webcam)</button><button class="big" id="bMouse" type="button">Gioca con mouse e tastiera</button></div>
+  <div id="err" role="alert"></div>
+  <div class="how" id="how"></div>
+  <div class="opts">
+    <div class="sw" id="colors"><span>Energia</span></div>
+    <label>Sensibilità <input type="range" id="sens" min="0.8" max="1.6" step="0.05" value="1.15"></label>
+    <button id="recal" type="button" style="min-height:34px;padding:4px 12px;font-size:13px">Ricalibra le mani</button>
+  </div>
+  <p class="note">Mettiti a circa un metro e mezzo dalla webcam, con buona luce: devono vedersi bene tutte e due le mani, anche sopra la testa.<br>Mouse: tieni premuto il tasto sinistro per caricare l'onda e rilascia per lanciarla · destro: colpo · F: disco (tieni premuto, lascia per lanciare) · Q: sfera (tieni premuto, lascia per scagliarla) · Spazio: guardia · R: aura · Esc: pausa.</p>
+</div></div>
+<div class="screen" id="menu"><div class="card">
+  <h1 style="font-size:clamp(40px,7vw,72px)">AURA</h1>
+  <div class="row arenas" role="group" aria-label="Arena">
+    <button class="dwell" id="canyon" type="button">Canyon</button>
+    <button class="dwell" id="lyra" type="button">Isole di Lyra</button>
+  </div>
+  <div class="modes">
+    <button class="dwell" id="mDemo" type="button"><b>Allenamento libero</b>Distruggi le formazioni dell’arena. Energia infinita: prova tutte le tecniche.<em id="recDemo"></em></button>
+    <button class="dwell" id="mF1" type="button"><b>Combattimento 1</b>Vesk il Predone: veloce, raffiche di colpi, schiva. Usa la guardia e colpiscilo quando si ferma.<em id="recF1"></em></button>
+    <button class="dwell" id="mF2" type="button"><b>Combattimento 2</b>Kragor il Colosso: onde potenti. Vinci gli scontri di onde e abbatti la sua sfera.<em id="recF2"></em></button>
+  </div>
+  <div class="row"><button class="dwell" id="mLab" type="button">Laboratorio dei gesti</button><button class="dwell" id="mBack" type="button">Indietro</button></div>
+  <p class="note" id="menuNote"></p>
+</div></div>
+<div class="screen" id="calib"><div class="card"><h2>Calibrazione</h2><p class="note" style="margin-top:0">Serve a riconoscere bene i tuoi gesti. Una mano alla volta va benissimo.</p>
+  <p id="calTxt">Chiudi il pugno</p><p id="calSub" class="note"></p><i><b id="calBar"></b></i>
+  <div id="calSteps"><span>Pugno</span><span>Mano aperta</span><span>Coppa</span></div>
+  <div class="row"><button id="calSkip" type="button">Salta</button></div></div></div>
+<div class="screen" id="loading"><div class="card"><p id="ltxt">Avvio la webcam…</p><i><b id="lbar"></b></i><p class="note" id="lsub"></p></div></div>
+<div class="screen" id="pause"><div class="card" style="max-width:460px;background:rgba(20,10,4,.9);border:1px solid rgba(255,190,140,.4);border-radius:16px;padding:24px">
+  <h2 style="margin:0">In pausa</h2><p id="ptxt" class="note">Riprendi quando sei pronto.</p>
+  <div class="row"><button class="big main dwell" id="resumeBtn" type="button">Riprendi</button><button class="big dwell" id="pmenuBtn" type="button">Menu</button></div></div></div>
+<div class="screen" id="over"><div class="card"><h2 id="otitle">Vittoria</h2><div class="stats" id="ostats"></div><p id="obest" class="note"></p>
+  <div class="row"><button class="main dwell" id="bRetry" type="button">Riprova</button><button class="dwell" id="bNext" type="button" hidden>Combattimento 2</button><button class="dwell" id="bMenu" type="button">Menu</button></div></div></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
