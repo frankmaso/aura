@@ -68,10 +68,10 @@ export const Calib={active:false,step:0,n:0,S:[[],[],[]],done:null,
                      sfera (mani aperte sopra la testa, ben distanziate) · guardia (due pugni vicini) · carica (due pugni lontani)
    Mano singola:     colpo (pugno = colpo pronto, poi mano aperta = parte)
                      disco (pugno con l'indice verso l'alto: il disco si forma; mano spinta avanti = lancio)
-   Eventi: colpo · lancio (disco) · schianto (mani abbassate di scatto dopo la sfera) */
+   Eventi: colpo · lancio (disco) · schianto (mani abbassate dopo la sfera) */
 export const I={seen:false,n:0,pose:'nessuna',raw:'nessuna',rawSince:0,since:0,aim:{x:0,y:-.1},hands:[],dito:null,events:[],side:false,push:1,base:0,pump:0,
   slots:[{x:.3,fc:0,armT:-9,ptT:-9,seen:-9},{x:.7,fc:0,armT:-9,ptT:-9,seen:-9}],ptC:0,last:-9,status:'—',
-  disco:null,sfEnd:-9,D:{hold:false,base:0,last:null,lostT:0},S:{y0:0,drop:null,lastY:0}};
+  disco:null,sfEnd:-9,D:{hold:false,base:0,last:null,lostT:0},S:null};
 export const sens={v:store.get('sens',1.15)};
 function rawPose(hs,now){
   if(hs.length<2)return hs.length?'libera':'nessuna';
@@ -96,12 +96,12 @@ let headSample=null;
 export function calibrateHead(on){
   calibratingHead=on;
   headSample=null;
-  clearTracking();I.fromFlight=false;
+  clearTracking();I.fromFlight=false;I.S=null;motion.blockUntil=0;
 }
 function clearTracking(){
   motion.lost();motion.release=null;
   I.seen=false;I.n=0;I.hands=[];I.dito=null;I.disco=null;I.D.hold=false;
-  I.S.drop=null;I.S.y0=0;I._s=0;I.base=0;I.pump=0;
+  I._s=0;I.base=0;I.pump=0;
   I.raw='nessuna';I.pointAt=null;I.ptC=0;I.events.length=0;
   I.status='mano non vista';headSample=null;
   for(const slot of I.slots){slot.armT=-9;slot.fc=0}
@@ -145,6 +145,9 @@ function processHands(res,now=performance.now()/1000){
     return;
   }
   if(motion.kind==='volo')I.fromFlight=true;
+  // Un pugno che si apre è un colpo rapido, anche all'altezza del petto.
+  if(hs.length===1&&hs[0].st==='open'&&now-I.slots[ass[0]].armT<1)
+    motion.blockUntil=now+.4;
   const action=motion.sample(hs,now,I.mode||'idle');
   if(action)I.events.push({t:action});
   const reserved=motion.kind||hs.some(h=>h.two);
@@ -157,7 +160,7 @@ function processHands(res,now=performance.now()/1000){
   if(raw!==I.raw){I.raw=raw;I.rawSince=now}
   if(raw==='libera'||now-I.rawSince>=.032)setPose(raw,now);
   const together=I.pose==='coppa'||I.pose==='spinta'||I.pose==='guardia';
-  const busy=reserved||together||I.pose==='sfera'||I.pose==='carica'||raw==='sfera'||raw==='spinta';
+  const busy=I.mode==='sphere'||reserved||together||I.pose==='sfera'||I.pose==='carica'||raw==='sfera'||raw==='spinta';
   // colpo: il pugno "arma" il colpo per 1 s (si vede la sfera nella mano), appena la mano si apre parte.
   // Basta un fotogramma di mano aperta: risponde subito.
   hs.forEach((h,k)=>{const sl=I.slots[ass[k]];sl.x=h.cx;sl.seen=now;
@@ -184,11 +187,29 @@ function processHands(res,now=performance.now()/1000){
     // indice perso + movimento (avanti = la mano cresce, oppure uno spostamento deciso) = lancio
     if(gr>1.1||Math.hypot(dx*h.asp,dy)>.08){I.events.push({t:'lancio',dx,dy});D.hold=false;I.disco=null}
     else if(now-D.lostT>1.2){D.hold=false;I.disco=null}}
-  // sfera: si lancia abbassando le mani di scatto
-  const S=I.S,my=c1;S.lastY=my;
-  if(I.pose==='sfera'&&raw==='sfera'){S.y0=my;S.drop=null}
-  else if(S.y0&&!S.drop&&raw!=='sfera')S.drop={t:now,y0:S.y0};
-  if(S.drop&&hs.length===2){if(my-S.drop.y0>.16){I.events.push({t:'schianto'});S.drop=null;S.y0=0}else if(now-S.drop.t>.7){S.drop=null;S.y0=0}}
+  // Memorizza la quota alta, senza inseguire la discesa. Accetta mani sfalsate
+  // e brevi assenze, ma richiede entrambe le mani visibili per confermare.
+  if(I.S&&(now-I.S.last>.6||now-I.S.high>2.2))I.S=null;
+  if(hs.length===2){
+    const [a,b]=hs;
+    if(I.pose==='sfera'&&raw==='sfera'){
+      I.S??={left:a.cy,right:b.cy};
+      I.S.left=Math.min(I.S.left,a.cy);
+      I.S.right=Math.min(I.S.right,b.cy);
+      I.S.high=now;
+    }
+    if(I.S){
+      const S=I.S;
+      S.last=now;
+      const downA=a.cy-S.left,downB=b.cy-S.right;
+      if(raw!=='sfera'&&c1>.435&&downA>.075&&downB>.075&&downA+downB>.24){
+        I.events.push({t:'schianto'});
+        I.S=null;
+        setPose('libera',now);
+        I.raw='libera';
+      }
+    }
+  }
   // mira: centro delle mani coinvolte
   let ax=c0,ay=c1;if(I.dito){ax=I.dito.x;ay=I.dito.y}
   else if(I.pose==='libera'&&hs.length===2){const ev=I.events.filter(e=>e.t==='colpo').pop();if(ev){ax=ev.x;ay=ev.y}}

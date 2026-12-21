@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Aura · Beta 0.3.0</title>
+<title>Aura · Beta 0.3.1</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="Aura: gioco 3D in prima persona in cui si lanciano onde di energia, colpi e sfere luminose con i gesti delle mani davanti alla webcam, oppure con mouse e tastiera. Si distrugge un canyon desertico pieno di guglie di roccia, archi e rovine, con esplosioni, crateri e crolli, e si combatte contro due guerrieri volanti con aura, fino agli scontri tra onde. Ispirato agli anime di combattimento con onde energetiche.">
 <meta name="description" content="Aura: onde di energia, colpi e sfere guidati dalle tue mani davanti alla webcam. Distruggi il canyon o le isole di Lyra e affronta due avversari.">
@@ -50,7 +50,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #gest svg{width:26px;height:26px;flex:none}
 #gest div.act{background:rgba(255,150,60,.35);border-color:#ffb070;color:#fff}
 #gest div.ok::after{content:'✓';color:#7dffb0;margin-left:auto;padding-left:8px;font-weight:800}
-#chargeT{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);font-size:15px;color:var(--dim);text-shadow:0 1px 6px #000;pointer-events:none}
+#chargeT{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);font-size:clamp(12px,1.8vw,16px);font-weight:700;color:white;background:#091b30eb;text-align:center;border-radius:10px;padding:8px;max-width:31vw;pointer-events:none}
+#chargeT:empty{display:none}
+#flightDot{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#76f6ff;box-shadow:0 0 0 2px #082a49,0 0 10px #43cdfc}
 #cam{position:fixed;right:12px;bottom:12px;width:clamp(130px,17vw,210px);border-radius:10px;overflow:hidden;border:1px solid rgba(255,200,150,.35);display:none;background:#000;z-index:4}
 #cam.on{display:block}#camc{width:100%;display:block}
 #camstat{position:absolute;left:0;right:0;bottom:0;font-size:14px;font-weight:700;padding:4px 8px;background:rgba(0,0,0,.6);color:#fff}
@@ -139,7 +141,7 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
 <div id="auraV"></div>
 <aside id="labPanel"><strong>Prova i movimenti</strong><span id="guide"></span><span id="metrics"></span><button id="calHead" type="button">Calibra fronte</button></aside>
 <div class="hud" id="hud">
-  <div id="mobility"></div>
+  <div id="mobility"></div><i id="flightDot" hidden></i>
   <div class="bars">
     <div class="bar" id="hpbar"><span>Vita <em id="hpt">100</em></span><i><b id="hpb"></b></i></div>
     <div class="bar"><span>Energia <em id="kit">100</em></span><i><b id="kib"></b></i></div>

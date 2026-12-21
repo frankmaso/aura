@@ -40,13 +40,13 @@ export class Motion {
       return;
     }
     if(now<this.blockUntil)return;
-    const [a,b]=hands;
-    const near=sign&&Math.abs(sign.tip[0]-this.head.x)*sign.asp<.31&&
-      Math.abs(sign.tip[1]-this.head.y)<.155;
-    const palms=b&&hands.every(h=>h.st==='open'&&h.nz>.45&&h.ext>=3)&&
-      (b.cx-a.cx)*a.asp>(a.size+b.size)*(this.drive?1.55:1.85);
-    const chest=palms&&hands.every(h=>h.cy>.44&&h.cy<.84)&&Math.abs(a.cy-b.cy)<.18;
-    const kind=near?'salto':palms&&(this.drive||chest)?'volo':'';
+    const [a]=hands;
+    const near=hands.some(h=>h.two&&Math.abs(h.tip[0]-this.head.x)*h.asp<.36&&
+      Math.abs(h.tip[1]-this.head.y)<.18);
+    // Il secondo palmo interrompe subito la guida e lascia spazio alle tecniche.
+    const palm=hands.length===1&&a.st==='open'&&a.nz>.42&&a.ext>=3;
+    const chest=a.cy>.41&&a.cy<.83;
+    const kind=near?'salto':palm&&(this.drive||chest)?'volo':'';
     if(!kind){this.lost();return}
     if(kind!==this.kind){
       this.lost();
@@ -61,7 +61,7 @@ export class Motion {
       }
       return;
     }
-    const x=(a.cx+b.cx)/2,y=(a.cy+b.cy)/2,size=(a.size+b.size)/2;
+    const {cx:x,cy:y,size}=a;
     // Ogni ingresso misura la posizione di riposo e la distanza dalla camera.
     if(this.since===now)this.origin={x,y,size};
     const o=this.origin;
@@ -69,11 +69,11 @@ export class Motion {
       this.since=now;
       this.origin={x,y,size};
     }
-    this.progress=Math.min(1,(now-this.since)/.6);
+    this.progress=Math.min(1,(now-this.since)/.55);
     if(this.progress===1){
-      const span=Math.max(.12,Math.min(.23,o.size*1.65));
+      const span=Math.max(.12,Math.min(.23,o.size*1.4));
       this.drive={x:axis((x-o.x)*a.asp/span),y:axis((o.y-y)/span),
-        z:-axis((size/o.size-1)/.42)};
+        z:-axis((size/o.size-1)/.55)};
     }
   }
 }
@@ -111,14 +111,22 @@ export class Travel {
   }
   blink(world,p,enemy,player){
     if(this.cooldown)return false;
-    const anchor=enemy||p;
-    for(const dx of [10,-10,16,-16]){
-      const dest=p.clone();
-      dest.x=anchor.x+dx*this.side;
-      dest.z=enemy?enemy.z+18:p.z-12;
-      dest.y=Math.max(anchor.y+2,world.hAt(dest.x,dest.z)+3);
-      if(!this.safe(world,dest))continue;
+    // In duello cambia fianco. In allenamento avanza, con alternative ai bordi.
+    const side=enemy&&Math.abs(p.x-enemy.x)>2?Math.sign(enemy.x-p.x):this.side;
+    const offsets=enemy?[[15,19],[22,23],[12,14],[-18,19],[24,9]]:
+      [[20,-42],[-20,-42],[36,-22],[-36,-22],[38,0],[-38,0],[16,38],[-16,38]];
+    for(const [dx,dz] of offsets){
+      const anchor=enemy||p,dest=p.clone();
+      dest.x=anchor.x+dx*side;
+      dest.z=anchor.z+dz;
+      dest.y=Math.min(139,Math.max(anchor.y+(enemy?2:4),world.hAt(dest.x,dest.z)+3));
+      const distance=p.distanceTo(dest);
+      if(distance<12||!this.safe(world,dest))continue;
       if(!player.spend(15)){this.message='Energia insufficiente';this.notice=1;return false}
+      const horizontal=dest.x>p.x?'destra':'sinistra';
+      const depth=Math.abs(dest.z-p.z)<5?'':dest.z<p.z?'avanti a ':'indietro a ';
+      this.message='Teletrasporto · '+Math.round(distance)+' m '+depth+horizontal;
+      this.notice=1.15;
       p.copy(dest);
       this.cooldown=1.2;
       this.immune=.18;

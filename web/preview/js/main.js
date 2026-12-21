@@ -13,7 +13,7 @@ import {Player,TECNICHE} from './poteri.js';
 import {Fighter,Struggle,AVVERSARI} from './nemici.js';
 import * as Mano from './mano.js';
 import {Travel} from './mobilita.js';
-const VERSIONE='0.3.0';
+const VERSIONE='0.3.1';
 const travel=new Travel();
 let followX=0,followY=0;
 const isTouch=matchMedia('(pointer:coarse)').matches;
@@ -79,7 +79,8 @@ function updHud(dt,inp){
     const k=player.mode==='charge'?player.charge/1.25:player.mode==='sphere'?player.sphR/6:0;$('#retC').setAttribute('stroke-dasharray',`${k*138} 200`);$('#retC').setAttribute('stroke',k>=.8?'#fff':color)}
   {const e=foes[0],t=$('#tgt');if(e&&e.alive&&G.state==='play'){const v=e.pos().project(camera),beh=v.z>1;let x=(v.x+1)/2*innerWidth,y=(1-v.y)/2*innerHeight;const off=beh||x<20||x>innerWidth-20||y<20||y>innerHeight-20;
     if(beh){x=innerWidth-x;y=innerHeight-y}x=clamp(x,30,innerWidth-30);y=clamp(y,90,innerHeight-30);t.style.display='block';t.style.left=x+'px';t.style.top=y+'px';t.className=off?'off':(e.state==='charge'||e.state==='sky'?'warn':'')}else t.style.display='none'}
-  $('#chargeT').textContent=player.mode==='charge'?`Carica ${Math.round(player.charge/1.25*100)}%`+' — apri le mani e spingi avanti':player.mode==='sphere'?(inp.mouse?'Sfera: lascia Q per lanciarla':'Sfera: abbassa le mani di scatto per scagliarla'):player.mode==='disc'?(inp.mouse?'Disco: lascia F per lanciarlo':'Disco: spingi la mano in avanti per lanciarlo'):'';
+  $('#mobility').hidden=['charge','disc','sphere'].includes(player.mode);
+  $('#chargeT').textContent=player.mode==='charge'?`Carica ${Math.round(player.charge/1.25*100)}%`+' — apri le mani e spingi avanti':player.mode==='sphere'?(inp.mouse?'Sfera: lascia Q per lanciarla':player.sphR<1.4?'Sfera · Tieni le mani in alto':inp.hands.length<2?'Sfera · Mostra entrambe le mani':'Sfera pronta · Abbassa le mani al petto'):player.mode==='disc'?(inp.mouse?'Disco: lascia F per lanciarlo':'Disco: spingi la mano in avanti per lanciarlo'):'';
   $('#auraV').style.opacity=player.mode==='aura'?.22+Math.sin(performance.now()/90)*.06:player.mode==='charge'?player.charge*.3:player.mode==='beam'?.25:0}
 
 /* ---------------- input mouse / tastiera ---------------- */
@@ -145,7 +146,7 @@ const MODES={
     document.body.classList.add('lab');
     $('#calHead').hidden=G.input!=='hand';
     $('#guide').textContent=G.input==='hand'
-      ?'Palmi separati al petto per 0,6 s. Muovili insieme per volare, avvicinali alla camera per avanzare. Indice e medio alla fronte per 0,25 s.'
+      ?'Volo con un solo palmo fermo al petto per 0,55 s. Spostalo per guidare, avvicinalo per avanzare. Due dita alla fronte per 0,25 s per teletrasportarti.'
       :'W/S avanti e indietro · A/D di lato · E/C quota · T teletrasporto. Rilascia per restare sospeso.';
     $('#msg').style.opacity=0;
   },update(){
@@ -251,10 +252,17 @@ function mobility(dt,inp){
   }
   camera.position.copy(CAM0);camera.updateMatrixWorld();
   const jumpHeld=!inp.mouse&&motion.kind==='salto'&&motion.latched;
+  const outside=!inp.mouse&&inp.hands.some(h=>h.two)&&motion.kind!=='salto';
+  const dot=$('#flightDot');
+  dot.hidden=!drive||inp.mouse;
+  if(!dot.hidden)dot.style.transform='translate('+drive.x*25+'px,'+(-drive.y*25)+'px)';
+  const flight=drive?.z<-.1?'Volo · Avanti':drive?.z>.1?'Volo · Indietro':
+    drive&&(drive.x||drive.y)?'Volo':'Volo · Fermo';
   const status=Mano.calibratingHead?'Calibrazione':travel.notice?travel.message:travel.cooldown?'Salto · '+travel.cooldown.toFixed(1)+' s':
-    jumpHeld?'Rilassa la mano':drive?'Volo':!inp.mouse&&motion.kind?(motion.kind==='salto'?'Salto':'Volo')+' '+Math.round(motion.progress*100)+'%':
-    inp.mouse?'WASD · E/C quota · T salto':inp.seen?'Palmi al petto · Due dita alla fronte':'Mani fuori campo';
+    jumpHeld?'Rilassa la mano':outside?'Porta le due dita alla fronte':drive?flight:!inp.mouse&&motion.kind?(motion.kind==='salto'?'Teletrasporto':'Volo')+' '+Math.round(motion.progress*100)+'%':
+    inp.mouse?'WASD · E/C quota · T salto':inp.seen?'Un palmo per volare · Due dita alla fronte':'Mani fuori campo';
   $('#mobility').textContent=status;
+
 }
 
 // Risoluzione di rendering adattiva, indipendente dal flusso della webcam.

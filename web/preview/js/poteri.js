@@ -10,7 +10,7 @@ export const TECNICHE={
   colpo:{nome:'Colpo Rapido',gesto:'Chiudi il pugno: nella mano si accende il colpo. Apri la mano: parte'},
   raffica:{nome:'Raffica',gesto:'Colpi rapidi alternando le due mani: sinistra, destra, sinistra, destra'},
   disco:{nome:'Disco Tagliente',gesto:'Pugno con l\'indice verso l\'alto: sopra il dito si forma il disco. Spingi la mano avanti per lanciarlo'},
-  sfera:{nome:'Sfera Titanica',gesto:'Mani aperte sopra la testa, ben distanziate: la sfera cresce. Abbassale di scatto e si schianta sul bersaglio'},
+  sfera:{nome:'Sfera Titanica',gesto:'Mani aperte sopra la testa, ben distanziate: la sfera cresce. Abbassale fino al petto e si schianta sul bersaglio'},
   guardia:{nome:'Guardia',gesto:'Due pugni vicini davanti al viso: para i colpi nemici'},
   carica:{nome:'Aura!',gesto:'Due pugni lontani, ai fianchi: sprigioni l\'aura del tuo colore e ricarichi l\'energia'}};
 
@@ -117,7 +117,7 @@ export class Player{
       case'idle':case'aura':case'guard':
         if(pose==='coppa'){this.mode='charge';this.charge=0;this.chargeT=0;this.sideT=0;sfx.beep(700)}
         else if(pose==='spinta'&&this.prevPose!=='coppa'&&this.poseT<dt*1.5&&this.cd<=0){const a=inp.aim;this.blast(a.x*.3,a.y*.3-.3,a,true)}
-        else if(pose==='sfera'){this.mode='sphere';this.sphR=.3;this.sphWait=0;this.sphGoT=-9;this.makeSphere();this.text(TECNICHE.sfera.nome,'Raccogli energia, poi abbassa le mani di scatto','#ffd27a')}
+        else if(pose==='sfera'){this.mode='sphere';this.sphR=.3;this.sphWait=0;this.sphGoT=-9;this.makeSphere();this.text(TECNICHE.sfera.nome,'Attendi il segnale, poi abbassa le mani al petto','#ffd27a')}
         else if(inp.disco&&this.cd<=0){this.mode='disc';this.makeHeld()}
         else if(pose==='guardia'){this.mode='guard'}
         else if(pose==='carica'){this.mode='aura';this.use('carica');this.auraBurst()}
@@ -133,11 +133,15 @@ export class Player{
         const hold=pose==='spinta'||inp.mouse;if(!hold)b.miss+=dt;else b.miss=0;
         if(this.struggle){b.t=Math.min(b.t,b.dur-.3)}
         if(b.t>=b.dur||b.miss>.3)this.endBeam(true);break}
-      case'sphere':{const go=this.t-(this.sphGoT??-9)<.8;if(pose==='sfera'){this.sphWait=0;if(this.sphR<6&&this.spend(dt*13))this.sphR=Math.min(6,this.sphR+dt*(1.6-this.sphR*.12))}
+      case'sphere':{const go=this.t-(this.sphGoT??-9)<.8;if(pose==='sfera'){this.sphWait=0;if(this.sphR<6&&this.spend(dt*13)){
+          const before=this.sphR;
+          this.sphR=Math.min(6,this.sphR+dt*(1.6-this.sphR*.12));
+          if(before<1.4&&this.sphR>=1.4)sfx.beep(1320);
+        }}
         else{this.sphWait+=dt;
-          // si lancia abbassando le mani di scatto (col mouse: lasciando Q)
+          // si lancia abbassando entrambe le mani (col mouse: lasciando Q)
           if(go||inp.mouse){this.sphGoT=-9;if(this.sphR>=1.4)this.throwSphere();else{this.killSphere();this.mode='idle';this.text('Sfera troppo piccola','Tieni le mani in alto più a lungo','#9db0d6')}}
-          else if(this.sphWait>1.6){this.killSphere();this.mode='idle';this.text('Sfera dispersa','Per lanciarla abbassa le mani di scatto','#9db0d6')}}
+          else if(this.sphWait>2.2){this.killSphere();this.mode='idle';this.text('Sfera dispersa','Abbassa entrambe le mani fino al petto','#9db0d6')}}
         break}
       case'disc':{const H=this.held;
         if(inp.disco){H.lost=0;if(H.k<1&&this.spend(dt*16))H.k=Math.min(1,H.k+dt*1.3);H.x=inp.disco.x;H.y=inp.disco.y}
