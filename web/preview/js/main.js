@@ -13,7 +13,8 @@ import {Player,TECNICHE} from './poteri.js';
 import {Fighter,Struggle,AVVERSARI} from './nemici.js';
 import * as Mano from './mano.js';
 import {Travel} from './mobilita.js';
-const VERSIONE='0.3.1';
+import {ARENAS,weather} from './arene.js';
+const VERSIONE='0.4.0';
 const travel=new Travel();
 let followX=0,followY=0;
 const isTouch=matchMedia('(pointer:coarse)').matches;
@@ -32,17 +33,25 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 addEventListener('resize',resize);resize();
 
 /* ---------------- mondo, effetti, giocatore ---------------- */
-let arena=store.get('arena','canyon')==='lyra'?'lyra':'canyon';
-let world=new World(scene,arena==='lyra');
+let arena=store.get('arena','canyon');
+if(!Object.hasOwn(ARENAS,arena))arena='canyon';
+let world=new World(scene,arena);
 const fx=new FX(scene,camera);
 // colore dell'energia: luce bianca al centro, contorno del colore scelto
 const COLORS=[['Rosso','#ff3a2a'],['Blu','#2f86ff'],['Giallo','#ffcc1a']];
 let color=store.get('color','#2f86ff');if(!COLORS.some(c=>c[1]===color))color='#2f86ff';document.documentElement.style.setProperty('--acc',color);
 const player=new Player(scene,camera,world,fx,color);
-const CAM0=V(0,0,0);function placeCam(){CAM0.set(0,world.hAt(0,-3.5)+1.75,-3.5)}
+const CAM0=V(0,0,0);function placeCam(){CAM0.set(0,world.air?25:arena==='nova'?19:world.hAt(0,-3.5)+1.75,-3.5)}
 fx.onShake=v=>{G.shake=Math.max(G.shake,v)};fx.onBoom=(s,d)=>sfx.boom(s,d);
 function connectWorld(){
   player.world=world;
+  world.splash=(p,r)=>{
+    const tint=new THREE.Color(arena==='vulkar'?0xff680f:0x9dffff).multiplyScalar(2);
+    for(let i=0;i<Math.min(32,6+r);i++){
+      const a=i*2.4,v=rand(2,8);
+      fx.spark.emit(p,V(Math.cos(a)*v,rand(4,12),Math.sin(a)*v),.42,0,1.25,1,tint,{g:19});
+    }
+  };
   world.onDust=(p,r)=>{if(Math.random()<.5)fx.dust(p,r*.6)};world.onImpact=(p,r)=>{fx.dust(p,r);sfx.boom(r*.5,p.distanceTo(camera.position));G.shake=Math.max(G.shake,clamp(r*2/(p.distanceTo(camera.position)+5),0,.5))};
   placeCam();
 }
@@ -68,6 +77,15 @@ const gEls=Object.fromEntries([...$('#gest').children].map(e=>[e.dataset.k,e]));
 function updHud(dt,inp){
   $('#hpb').style.width=player.hp+'%';$('#hpt').textContent=Math.ceil(player.hp);$('#hpb').style.background=player.hp<30?'#ff5a46':'#5be39a';
   $('#kib').style.width=player.ki+'%';$('#kit').textContent=player.infinite?'∞':Math.floor(player.ki);
+  const next=player.nextForm;
+  const ready=next&&player.potential>=100;
+  const power=player.form.power.toLocaleString('it-IT');
+  $('#formName').textContent=player.level?player.form.name+' ×'+power:'Potenziale';
+  $('#pt').textContent=!next?'MAX':player.hold?Math.ceil((2-player.hold)*10)/10+' s':
+    ready?(player.mustRelease?'Rilascia':G.input==='hand'?'Aura 2 s':'R · 2 s'):Math.floor(player.potential)+'%';
+  $('#pb').style.width=(player.hold?player.hold*50:next?player.potential:100)+'%';
+  $('#pb').style.background=next?.color||player.form.color;
+  $('#formName').style.color=player.form.color||'';
   if(msgT>0){msgT-=dt;if(msgT<=0)$('#msg').style.opacity=0}
   hurtA=Math.max(0,hurtA-dt*1.6);$('#hurt').style.opacity=hurtA;$('#flash').style.opacity=fx.flashA*.8;
   // pannello: tecnica in corso evidenziata, tecniche già usate spuntate
@@ -125,6 +143,7 @@ let foes=[],struggle=null;
 const enemies=()=>foes;
 const ctx={scene,fx,get world(){return world},camPos:()=>camera.position.clone(),shake:v=>{G.shake=Math.max(G.shake,v)},
   hurtPlayer:(n,from,unblock)=>{if(travel.immune||G.state!=='play')return;const g=unblock?(player.hp=Math.max(0,player.hp-n),false):player.hurt(n,from);hurtA=g?.2:.9;G.shake=Math.max(G.shake,g?.3:.7)},
+  onEnemyHit:(_,damage)=>player.gain(Math.min(12,damage*.6)),
   playerBeam:()=>player.mode==='beam',
   onWarn:(e,k)=>{warn(k==='sky'?`${e.o.nome.split(' ')[0]} prepara una sfera gigante: abbattila con colpi e onde!`:`${e.o.nome.split(' ')[0]} carica un'onda: caricane una anche tu e rispondi!`,k==='sky'?3:2)},
   onPhase:e=>banner('Furia di '+e.o.nome.split(' ')[0],'La sua aura diventa rossa: attenzione alla sfera gigante',2.6,'#ff8a8a'),
@@ -133,7 +152,7 @@ let warnT=0;function warn(t,d){$('#warn').textContent='⚠ '+t;$('#warn').classL
 // statistiche e record
 const best=store.get('best',{});
 const MODES={
-  demo:{key:'demo',get name(){return world.lyra?'Isole di Lyra':'Canyon libero'},start(){this.next=25;player.infinite=infOn;$('#side').classList.add('on');$('#hpbar').style.visibility='hidden';
+  demo:{key:'demo',get name(){return ARENAS[arena].name},start(){this.next=25;player.infinite=infOn;$('#side').classList.add('on');$('#hpbar').style.visibility='hidden';
       G.timers.push({t:.3,fn:()=>banner(this.name,G.input==='hand'?'Mani a coppa quasi a toccarsi, poi aprile e spingile avanti':'Tieni premuto il tasto sinistro, poi rilascia',3.5)})},
     update(){$('#mstat').textContent=`Distruzione ${Math.round(world.pct()*100)}% · tecniche ${[...player.used].filter(k=>ORDER.includes(k)).length}/${ORDER.length}`;
       const p=Math.round(world.pct()*100);if(p>=(this.next||25)&&p<100){banner(p+'% di distruzione','',1.6,'#ffd27a');this.next=(this.next||25)+25}
@@ -146,8 +165,8 @@ const MODES={
     document.body.classList.add('lab');
     $('#calHead').hidden=G.input!=='hand';
     $('#guide').textContent=G.input==='hand'
-      ?'Volo con un solo palmo fermo al petto per 0,55 s. Spostalo per guidare, avvicinalo per avanzare. Due dita alla fronte per 0,25 s per teletrasportarti.'
-      :'W/S avanti e indietro · A/D di lato · E/C quota · T teletrasporto. Rilascia per restare sospeso.';
+      ?'Volo con un solo palmo fermo al petto per 0,55 s. Spostalo per guidare, avvicinalo per avanzare. Due dita alla fronte per 0,25 s per teletrasportarti. Pugni separati per 2 s per trasformarti.'
+      :'W/S avanti e indietro · A/D di lato · E/C quota · T teletrasporto. Tieni R per 2 s, rilascia e ripeti per cambiare forma.';
     $('#msg').style.opacity=0;
   },update(){
     $('#mstat').textContent=fps+' fps · '+Math.round(renderer.getPixelRatio()*100)+'% · '+(G.input==='hand'?'Mani '+cameraRate+' Hz':'Tastiera');
@@ -164,7 +183,7 @@ for(const k of ['f1','f2']){const m=MODES[k];m.start=function(){player.infinite=
     if(player.hp<=0)endMode(false)};
   m.end=function(){for(const e of foes)e.dispose();foes=[];$('#ebar').classList.remove('on');if(struggle){struggle.end(null)}this.won=false}}
 let infOn=true;
-function startMode(k){sfx.init();cleanup();G.mode=MODES[k];G.state='play';G.stats={t0:G.time};G.timers=[];player.reset();camera.position.copy(CAM0);camera.updateMatrixWorld();
+function startMode(k){sfx.init();cleanup();G.mode=MODES[k];G.state='play';G.stats={t0:G.time};G.timers=[];player.reset(color,k==='lab');camera.position.copy(CAM0);camera.updateMatrixWorld();
   $('#mname').textContent=G.mode.name;['menu','over','start'].forEach(s=>$('#'+s).classList.remove('on'));$('#hud').classList.add('on');$('#gest').classList.add('on');$('#btnbar').classList.add('on');
   G.mode.start();Mano.showChips(true)}
 function resetInputs(){
@@ -185,7 +204,7 @@ function goMenu(){cleanup();setPause(false);G.state='menu';$('#hud').classList.r
   $('#menu').classList.add('on');$('#recDemo').textContent='';$('#recF1').textContent=best.f1!=null?`Record ${best.f1} s`:'';$('#recF2').textContent=best.f2!=null?`Record ${best.f2} s`:'';
   $('#menuNote').textContent=G.input==='hand'?'Punta una voce con la mano e tienila ferma per un secondo, oppure cliccala.':''}
 function setPause(on){on=!!on&&G.state==='play';if(on===!!G.paused)return;G.paused=on;resetInputs();$('#pause').classList.toggle('on',on);if(on){player.endAll()}}
-function rebuildWorld(){cleanup();world.dispose();world=new World(scene,arena==='lyra');connectWorld()}
+function rebuildWorld(){cleanup();world.dispose();world=new World(scene,arena);connectWorld()}
 $('#infBtn').onclick=()=>{infOn=!infOn;player.infinite=infOn;$('#infBtn').textContent='Energia infinita: '+(infOn?'sì':'no');$('#infBtn').setAttribute('aria-pressed',String(infOn))};
 $('#mBack').onclick=()=>{$('#menu').classList.remove('on');$('#start').classList.add('on');G.state='start'};
 $('#mLab').onclick=()=>go('lab');
@@ -246,6 +265,10 @@ function mobility(dt,inp){
   const drive=free?(inp.mouse?(keys.x||keys.y||keys.z?keys:null):motion.drive):null;
   const enemy=foes[0]?.alive?foes[0].pos():null;
   travel.move(dt,world,CAM0,drive,enemy);
+  if(drive&&Math.hypot(travel.v.x,travel.v.y,travel.v.z)>.4&&Math.random()<dt*38){
+    const p=player.camPt(Math.random()<.5?-1.35:1.35,rand(-.75,.75),-1.6);
+    fx.spark.emit(p,V(0,0,4),.045,0,.33,.84,player.color.clone().multiplyScalar(2));
+  }
   if(free&&inp.events.some(e=>e.t==='teleport')&&travel.blink(world,CAM0,enemy,player)){
     $('#hud').animate([{boxShadow:'inset 0 0 75px #6cfdff'},{boxShadow:'inset 0 0 0 transparent'}],{duration:320});
     fx.flashA=.36;sfx.beep(1180);G.stats.blinks=(G.stats.blinks||0)+1;
@@ -296,6 +319,7 @@ function step(dt){G.time+=dt;
     for(const e of foes)e.update(dt);G.mode.update(dt);updBalls()}
   else if(G.state==='result'){for(const e of foes)e.update(dt);updBalls()}
   if(warnT>0){warnT-=dt;if(warnT<=0)$('#warn').classList.remove('on')}
+  if(play)weather(world,fx,dt,CAM0);
   world.update(dt);fx.update(dt);
   // camera: piccolo ondeggiamento e tremore delle esplosioni
   G.shake=Math.max(0,G.shake-dt*1.8);const sh=G.shake*G.shake*.09;

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Aura · Beta 0.3.1</title>
+<title>Aura · Beta 0.4.0</title>
 <meta name="robots" content="noindex">
 <meta name="claude:search" content="Aura: gioco 3D in prima persona in cui si lanciano onde di energia, colpi e sfere luminose con i gesti delle mani davanti alla webcam, oppure con mouse e tastiera. Si distrugge un canyon desertico pieno di guglie di roccia, archi e rovine, con esplosioni, crateri e crolli, e si combatte contro due guerrieri volanti con aura, fino agli scontri tra onde. Ispirato agli anime di combattimento con onde energetiche.">
-<meta name="description" content="Aura: onde di energia, colpi e sfere guidati dalle tue mani davanti alla webcam. Distruggi il canyon o le isole di Lyra e affronta due avversari.">
+<meta name="description" content="Aura: onde di energia, colpi e sfere guidati dalle tue mani davanti alla webcam. Esplora sette arene e affronta due avversari.">
 <meta name="theme-color" content="#120a06">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="vendor/fonts/oxanium-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -81,7 +81,13 @@ h1{margin:0;font-size:clamp(52px,10vw,110px);font-weight:800;line-height:1;lette
 input[type=range]{accent-color:#ff9a3a;width:120px}
 #err{color:#ffb4a8;max-width:640px;margin:10px auto 0;font-size:15px}
 .note{font-size:13px;color:#b49a88;margin-top:12px}
-.arenas button{min-width:130px;text-shadow:0 1px 3px #000}
+.arenas{gap:7px}
+#vulkar{background:linear-gradient(135deg,#561419,#db4b06)}
+#nova{background:linear-gradient(135deg,#402568,#b92378)}
+#orbital{background:linear-gradient(135deg,#101835,#38388e)}
+#kryos{background:linear-gradient(135deg,#0d395e,#29799d)}
+#tempest{background:linear-gradient(135deg,#322953,#6951ae)}
+.arenas button{min-width:94px;padding:8px 11px;font-size:14px;text-shadow:0 1px 3px #000}
 #lyra{background:linear-gradient(135deg,#133559,#107c76)}
 #canyon{background:linear-gradient(135deg,#50231b,#a34a15)}
 .arenas button[aria-pressed=true]{border-color:white;box-shadow:0 0 0 2px #fff}
@@ -131,6 +137,17 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
   #info span{font-size:11px}
   #camstat{font-size:11px}
 }
+@media(max-height:500px){
+  #menu h1{display:none}
+  #menu .row,#menu .modes{margin:6px 0}
+  #menu .modes{grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+  #menu .modes button{min-height:0;font-size:12px;padding:9px}
+  #menu .modes button b{font-size:15px}
+  #menu .arenas button{min-width:0;padding:5px 8px;font-size:12px;min-height:32px}
+  .bars{gap:3px}
+  .bar span{font-size:11px}
+  #gest{transform:scale(.62)}
+}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 </head>
@@ -145,6 +162,7 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
   <div class="bars">
     <div class="bar" id="hpbar"><span>Vita <em id="hpt">100</em></span><i><b id="hpb"></b></i></div>
     <div class="bar"><span>Energia <em id="kit">100</em></span><i><b id="kib"></b></i></div>
+    <div class="bar"><span><strong id="formName">Potenziale</strong><em id="pt"></em></span><i><b id="pb"></b></i></div>
   </div>
   <div id="info"><b id="mname">Canyon libero</b><span id="mstat"></span></div>
   <div id="ebar"><span id="ename">Avversario</span><i><b id="eb"></b></i></div>
@@ -164,7 +182,7 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
 
 <div class="screen on" id="start"><div class="card">
   <h1>AURA</h1>
-  <p class="sub">Raccogli l'energia tra le mani e scatenala: onde, colpi e sfere guidati dai tuoi gesti davanti alla webcam. Esplora due arene distruttibili, poi affronta due avversari.</p>
+  <p class="sub">Raccogli l'energia tra le mani e scatenala: onde, colpi e sfere guidati dai tuoi gesti davanti alla webcam. Esplora sette arene distruttibili, poi affronta due avversari.</p>
   <div class="row"><button class="big main" id="bHand" type="button">Gioca con le mani (webcam)</button><button class="big" id="bMouse" type="button">Gioca con mouse e tastiera</button></div>
   <div id="err" role="alert"></div>
   <div class="how" id="how"></div>
@@ -180,6 +198,11 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
   <div class="row arenas" role="group" aria-label="Arena">
     <button class="dwell" id="canyon" type="button">Canyon</button>
     <button class="dwell" id="lyra" type="button">Isole di Lyra</button>
+    <button class="dwell" id="vulkar" type="button">Vulkar</button>
+    <button class="dwell" id="nova" type="button">Nova City</button>
+    <button class="dwell" id="orbital" type="button">Orbital Rift</button>
+    <button class="dwell" id="kryos" type="button">Kryos</button>
+    <button class="dwell" id="tempest" type="button">Tempest</button>
   </div>
   <div class="modes">
     <button class="dwell" id="mDemo" type="button"><b>Allenamento libero</b>Distruggi le formazioni dell’arena. Energia infinita: prova tutte le tecniche.<em id="recDemo"></em></button>

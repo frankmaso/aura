@@ -1,6 +1,7 @@
 // Il canyon: cielo, terreno deformabile (crateri, roccia fusa), formazioni rocciose e rovine distruttibili
 import * as THREE from 'three';
 import {clamp,lerp,rand,smooth,V,fbm2,noise2,mkCanvas} from './util.js';
+import {ARENAS,heights,skies,buildArena} from './arene.js';
 import {sfx} from './audio.js';
 
 // colore a strati della roccia (arenaria del deserto) calcolato sullo shader dalla quota del mondo
@@ -28,25 +29,45 @@ vec3 strata(vec3 w,float sandK){
   #ifdef LYRA
     if(sandK>0.)c=mix(vec3(.94,.83,.56),c,smoothstep(.03,1.35,w.y));
   #endif
+  #ifdef VULKAR
+    c=vec3(.09,.046,.069)*(.55+sn3(w*.8));sand=c*1.5;
+  #elif defined(NOVA)
+    vec2 grid=abs(fract(w.xz/44.+vec2(.5,.2))-.5);
+    c=vec3(.04,.065,.13);sand=c+vec3(.14,.34,.65)*(1.-step(.008,min(grid.x,grid.y)));
+  #elif defined(ORBITAL)
+    c=c.bgr*vec3(.44,.55,.72);
+  #elif defined(KRYOS)
+    c=mix(vec3(.015,.16,.41),vec3(.39,.98,1.),sn3(w*vec3(.22,.03,.22)));
+    sand=mix(vec3(.22,.58,.86),vec3(.85,.96,1.),sn3(w*.15));
+  #elif defined(TEMPEST)
+    c=mix(vec3(.065,.04,.14),vec3(.4,.55,.81),smoothstep(.72,.97,s));
+  #endif
   return mix(c,sand,sandK);
 }`;
 function rockMaterial(opts={}){const m=new THREE.MeshStandardMaterial({roughness:.93,metalness:0,flatShading:!!opts.flatShading,vertexColors:!!opts.vc});
-  if(opts.lyra)m.defines.LYRA=1;
+  m.defines[opts.arena.toUpperCase()]=1;
   m.customProgramCacheKey=()=>JSON.stringify(opts);
+  if(opts.heat)m.userData.damage={value:0};
   m.onBeforeCompile=s=>{
+    if(opts.heat)s.uniforms.uDamage=m.userData.damage;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;varying vec3 vWN;'+(opts.heat?'attribute float heat;varying float vHeat;':''))
       .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWP=(modelMatrix*vec4(transformed,1.)).xyz;vWN=normalize(mat3(modelMatrix)*objectNormal);'+(opts.heat?'vHeat=heat;':''));
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;varying vec3 vWN;'+(opts.heat?'varying float vHeat;':'')+STRATA)
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWP;varying vec3 vWN;'+(opts.heat?'uniform float uDamage;varying float vHeat;':'')+STRATA)
       .replace('vec4 diffuseColor = vec4( diffuse, opacity );',`float fl=${opts.sand?'smoothstep(.78,.93,vWN.y)':'0.'};vec4 diffuseColor=vec4(diffuse*strata(vWP,fl),opacity);`)
-      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+(opts.heat?'totalEmissiveRadiance+=vec3(2.6,.75,.15)*pow(vHeat,1.6)*(.8+.4*sn3(vWP*1.3));':''))};
+      .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\n'+(opts.heat?`totalEmissiveRadiance+=vec3(2.6,.75,.15)*pow(vHeat,1.6)*(.8+.4*sn3(vWP*1.3));
+        if(uDamage>.18){
+          float seam=abs(sn3(vWP*.038+sn3(vWP*.28)*.1)-.5);
+          float crack=1.-smoothstep(.0,.018,seam);
+          totalEmissiveRadiance+=vec3(2.4,.33,.06)*crack*smoothstep(.18,.88,uDamage);
+        }`:''))};
   return m}
 
 /* ------------------------------ cielo ------------------------------ */
 export const SUN_DIR=V(-.55,.32,-.78).normalize();
-function makeSky(lyra){const u={uTime:{value:0},uSun:{value:SUN_DIR.clone()}};
+function makeSky(arena){const u={pulse:{value:0},damage:{value:0},uTime:{value:0},uSun:{value:SUN_DIR.clone()}};
   const m=new THREE.Mesh(new THREE.SphereGeometry(2500,48,24),new THREE.ShaderMaterial({uniforms:u,side:THREE.BackSide,depthWrite:false,fog:false,
     vertexShader:`varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`uniform float uTime;uniform vec3 uSun;varying vec3 vD;
+    fragmentShader:`uniform float uTime,pulse,damage;uniform vec3 uSun;varying vec3 vD;
     float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
     float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n2(p);p*=2.02;a*=.5;}return s;}
@@ -84,8 +105,11 @@ function makeSky(lyra){const u={uTime:{value:0},uSun:{value:SUN_DIR.clone()}};
       col+=vec3(1.,.95,.85)*smoothstep(.9994,.9997,sd)*2.2;
       if(h>0.){vec2 p=d.xz/(h+.12)*1.6+vec2(uTime*.004,0.);float c=fbm(p*1.3)*.7+fbm(p*4.1)*.3;c=smoothstep(.5,.85,c)*smoothstep(0.,.25,h);
         vec3 cc=mix(vec3(.95,.86,.78),vec3(1.,.75,.5),pow(sd,3.));col=mix(col,cc,c*.52);}
+      ${skies}
+      col+=pulse*vec3(.39,.31,.52)*exp(-5.*abs(h-.16));
+      col=mix(col,vec3(.56,.13,.09),damage*.42*(1.-smoothstep(.0,.45,abs(h))));
       gl_FragColor=vec4(col,1.);}`}));
-  if(lyra)m.material.defines.LYRA=1;
+  m.material.defines[arena.toUpperCase()]=1;
   return{m,u}}
 
 /* ------------------------------ terreno ------------------------------ */
@@ -114,11 +138,11 @@ function islandHeight(x,z){
   }
   return h+4*fbm2(x*.046,z*.046,3)+Math.max(0,Math.hypot(x,z)-395)*(.24+.27*fbm2(x*.02,z*.02));
 }
-function sea(time){
+function sea(time,lava=false){
   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(S,S),new THREE.ShaderMaterial({
-    uniforms:{time},vertexShader:`varying vec3 w;
+    uniforms:{time,impact:{value:new THREE.Vector4(0,0,-20,0)}},vertexShader:`varying vec3 w;
       void main(){w=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-    fragmentShader:`varying vec3 w;uniform float time;
+    fragmentShader:`varying vec3 w;uniform float time;uniform vec4 impact;
       void main(){
         vec3 d=normalize(w-cameraPosition);
         float a=sin(w.z*2.2+sin(w.x*.67+time)+time*1.6);
@@ -126,20 +150,28 @@ function sea(time){
         vec3 c=mix(vec3(.003,.14,.24),vec3(.24,.91,.72),pow(1.+d.y,4.));
         float gleam=exp(-38.*pow(abs(d.x+.55),2.));
         c+=vec3(.72,1.,.86)*(.024*(a+b)+smoothstep(1.68,2.,a+b)*(.14+gleam*2.))*(1.-smoothstep(130.,310.,length(w)));
+        #ifdef LAVA
+          float flow=sin(w.x*.61+sin(w.z*.53+time))+cos(w.z*.7+sin(w.x*.3+time*.6)+time*.35);
+          c=mix(vec3(.23,.009,.001),vec3(3.,.51,.012),smoothstep(-.8,1.9,flow+a*.23));
+        #endif
+        float age=time-impact.z;
+        float radius=distance(w.xz,impact.xy)-age*15.;
+        c+=vec3(.52,.9,1.)*exp(-abs(radius)*.95)*(1.-smoothstep(0.,2.2,age))*impact.w;
         gl_FragColor=vec4(c,1.);
       }`
   }));
+  if(lava)mesh.material.defines.LAVA=1;
   mesh.rotation.x=-Math.PI/2;
   return mesh;
 }
-function makeTerrain(lyra){
-  const height=lyra?islandHeight:baseH;
+function makeTerrain(arena){
+  const height=heights[arena]??(arena==='lyra'?islandHeight:baseH);
   const g=new THREE.BufferGeometry(),n1=N+1,pos=new Float32Array(n1*n1*3),hf=new Float32Array(n1*n1),col=new Float32Array(n1*n1*3).fill(1),heat=new Float32Array(n1*n1);
   for(let iz=0;iz<n1;iz++)for(let ix=0;ix<n1;ix++){const i=iz*n1+ix,x=-S/2+ix*ST,z=-S/2+iz*ST,h=height(x,z);hf[i]=h;pos[i*3]=x;pos[i*3+1]=h;pos[i*3+2]=z}
   const idx=[];for(let iz=0;iz<N;iz++)for(let ix=0;ix<N;ix++){const a=iz*n1+ix,b=a+1,c=a+n1,d=c+1;idx.push(a,c,b,b,c,d)}
   g.setIndex(idx);g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('heat',new THREE.BufferAttribute(heat,1));
   g.computeVertexNormals();
-  const mesh=new THREE.Mesh(g,rockMaterial({sand:true,vc:true,heat:true,lyra}));mesh.receiveShadow=true;mesh.castShadow=true;
+  const mesh=new THREE.Mesh(g,rockMaterial({sand:true,vc:true,heat:true,arena}));mesh.receiveShadow=true;mesh.castShadow=true;
   return{mesh,g,hf,h0:hf.slice(),pos,col,heat,n1}}
 
 /* ---------------- formazioni rocciose (pezzi distruttibili) ---------------- */
@@ -151,20 +183,24 @@ const BOULDER=[0,1,2].map(i=>jitterGeo(new THREE.DodecahedronGeometry(1,1),.28,i
 const FRAG=[0,1,2,3].map(i=>jitterGeo(new THREE.DodecahedronGeometry(1,0),.35,i*13+90));
 
 export class World{
-  constructor(real,lyra=false){this.lyra=lyra;this.real=real;const scene=this.root=new THREE.Group();real.add(scene);this.scene=scene;
-    this.sky=makeSky(lyra);scene.add(this.sky.m);
-    real.fog=new THREE.FogExp2(lyra?0x86e7cf:0xe9ad83,.0021);
-    this.hemi=new THREE.HemisphereLight(lyra?0xbaffef:0xbfd4ff,lyra?0x4768ae:0x8a5a3a,1.05);scene.add(this.hemi);
-    const sun=new THREE.DirectionalLight(lyra?0xfff3cf:0xffd6a8,2.6);sun.position.copy(SUN_DIR).multiplyScalar(400).add(V(0,0,-150));sun.target.position.set(0,0,-150);
+  constructor(real,arena='canyon'){
+    this.arena=arena;this.decor=[];
+    const theme=ARENAS[arena],lyra=arena==='lyra';
+    this.air=arena==='orbital'||arena==='tempest';
+    this.real=real;const scene=this.root=new THREE.Group();real.add(scene);this.scene=scene;
+    this.sky=makeSky(arena);scene.add(this.sky.m);
+    real.fog=new THREE.FogExp2(theme.fog??(lyra?0x86e7cf:0xe9ad83),.0021);
+    this.hemi=new THREE.HemisphereLight(theme.ambient??(lyra?0xbaffef:0xbfd4ff),theme.ground??(lyra?0x4768ae:0x8a5a3a),1.05);scene.add(this.hemi);
+    const sun=new THREE.DirectionalLight(theme.sun??(lyra?0xfff3cf:0xffd6a8),2.6);sun.position.copy(SUN_DIR).multiplyScalar(400).add(V(0,0,-150));sun.target.position.set(0,0,-150);
     sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=-260;sc.right=260;sc.top=260;sc.bottom=-260;sc.near=50;sc.far=900;sun.shadow.bias=-.0006;sun.shadow.normalBias=.6;
     scene.add(sun,sun.target);this.sun=sun;
-    this.T=makeTerrain(lyra);scene.add(this.T.mesh);
-    this.rockMat=rockMaterial({lyra,flatShading:false});this.fragMat=rockMaterial({lyra,flatShading:true});
+    this.T=makeTerrain(arena);this.T.mesh.visible=!this.air;scene.add(this.T.mesh);
+    this.rockMat=rockMaterial({arena,flatShading:false});this.fragMat=rockMaterial({arena,flatShading:true});
     this.chunks=[];this.bodies=[];this.rubble=[];this.hot=new Map();this.heatT=0;this.dirtyN=false;this.nT=0;
     this.build();this.total=this.chunks.length;this.destroyed=0;
     this.dust=null}
   hAt(x,z){const n1=this.T.n1,fx=(x+S/2)/ST,fz=(z+S/2)/ST;if(fx<0||fz<0||fx>=N||fz>=N)return 0;const ix=fx|0,iz=fz|0,tx=fx-ix,tz=fz-iz,h=this.T.hf,i=iz*n1+ix;
-    const y=lerp(lerp(h[i],h[i+1],tx),lerp(h[i+n1],h[i+n1+1],tx),tz);return this.lyra?Math.max(0,y):y}
+    const y=lerp(lerp(h[i],h[i+1],tx),lerp(h[i+n1],h[i+n1+1],tx),tz);return this.water?Math.max(0,y):y}
   // aggiunge un pezzo di roccia; "below" = pezzo su cui poggia (per i crolli)
   chunk(geo,x,y,z,sx,sy,sz,ry,below,kind='roccia'){const m=new THREE.Mesh(geo,this.rockMat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.y=ry;m.castShadow=m.receiveShadow=true;this.scene.add(m);
     const c={m,alive:true,r:Math.max(sx,sy*.6,sz)*1.05,c:V(x,y,z),above:[],kind,vol:sx*sy*sz};if(below)below.above.push(c);this.chunks.push(c);return c}
@@ -208,7 +244,12 @@ export class World{
     this.butte(182,-405,93,42);
   }
   build(){
-    if(this.lyra)return this.buildLyra();
+    if(this.arena==='lyra')return this.buildLyra();
+    if(this.arena==='vulkar'){
+      this.water=sea(this.sky.u.uTime,true);
+      this.scene.add(this.water);
+    }
+    if(this.arena!=='canyon')return buildArena(this,BOULDER);
     const P=[[-60,-95,48,7],[55,-120,62,8],[-120,-170,40,9],[105,-200,70,9],[-25,-240,55,7.5],[150,-110,36,6],[-160,-90,44,7],[20,-170,30,5],[-80,-300,58,9],[70,-280,46,8],[-200,-230,52,8],[190,-260,60,9]];
     for(const [x,z,h,r] of P)this.pillar(x,z,h,r,'guglia');
     this.butte(-95,-380,46,26);this.butte(150,-360,52,24);
@@ -218,7 +259,13 @@ export class World{
 
   /* ---- distruzione ---- */
   // cratere: abbassa il terreno, alza un bordo, annerisce e lascia roccia fusa che si raffredda
-  crater(x,z,r,depth,heat=1){const T=this.T,n1=T.n1,ix0=Math.max(0,Math.floor((x-r*1.4+S/2)/ST)),ix1=Math.min(N,Math.ceil((x+r*1.4+S/2)/ST)),iz0=Math.max(0,Math.floor((z-r*1.4+S/2)/ST)),iz1=Math.min(N,Math.ceil((z+r*1.4+S/2)/ST));
+  crater(x,z,r,depth,heat=1){
+    if(this.air)return;
+    if(this.water&&this.hAt(x,z)<1){
+      this.water.material.uniforms.impact.value.set(x,z,this.sky.u.uTime.value,Math.min(2,r*.18));
+      this.splash?.(V(x,.3,z),r);
+    }
+    const T=this.T,n1=T.n1,ix0=Math.max(0,Math.floor((x-r*1.4+S/2)/ST)),ix1=Math.min(N,Math.ceil((x+r*1.4+S/2)/ST)),iz0=Math.max(0,Math.floor((z-r*1.4+S/2)/ST)),iz1=Math.min(N,Math.ceil((z+r*1.4+S/2)/ST));
     for(let iz=iz0;iz<=iz1;iz++)for(let ix=ix0;ix<=ix1;ix++){const i=iz*n1+ix,vx=-S/2+ix*ST,vz=-S/2+iz*ST,d=Math.hypot(vx-x,vz-z)/r;if(d>1.4)continue;
       let dh=0;if(d<1)dh=-depth*(1-d*d)*(.85+.3*noise2(vx*.3,vz*.3));else dh=depth*.22*Math.sin((d-1)/.4*Math.PI);
       // vicino al giocatore il terreno non cambia (niente muri davanti alla telecamera);
@@ -231,7 +278,9 @@ export class World{
     // i massi e le basi dentro il cratere perdono l'appoggio
     for(const c of this.chunks)if(c.alive&&Math.hypot(c.c.x-x,c.c.z-z)<r*.8&&c.c.y-c.r<this.hAt(c.c.x,c.c.z)+depth&&(c.kind==='masso'))this.breakChunk(c,V(x,this.hAt(x,z),z),8)}
   // distrugge i pezzi dentro una sfera; restituisce quanti
-  blast(p,r,power=1){let n=0;for(const c of this.chunks){if(!c.alive)continue;const d=c.c.distanceTo(p);if(d<r+c.r*.6){if(d>r*.7&&c.vol>350&&Math.random()<.5)continue;this.breakChunk(c,p,power*(1-d/(r+c.r))*30+6);n++}}
+  blast(p,r,power=1){
+    if(this.arena==='lyra')this.gust={x:p.x,z:p.z,r:r*3,t:0};
+    let n=0;for(const c of this.chunks){if(!c.alive)continue;const d=c.c.distanceTo(p);if(d<r+c.r*.6){if(d>r*.7&&c.vol>350&&Math.random()<.5)continue;this.breakChunk(c,p,power*(1-d/(r+c.r))*30+6);n++}}
     // anche i detriti vicini vengono scagliati
     for(const b of this.rubble){const d=b.m.position.distanceTo(p);if(d<r*1.6){b.static=false;b.v.copy(b.m.position).sub(p).normalize().multiplyScalar((1-d/(r*1.6))*power*18+3);b.v.y+=power*6;b.av.set(rand(-6,6),rand(-6,6),rand(-6,6));this.bodies.push(b)}}
     this.rubble=this.rubble.filter(b=>b.static);return n}
@@ -251,16 +300,29 @@ export class World{
   // raggio contro terreno e rocce
   ray(o,d,max){let best=null;const tc=V();
     for(const c of this.chunks){if(!c.alive)continue;tc.subVectors(c.c,o);const t=tc.dot(d);if(t<0||t>max)continue;const dd=tc.lengthSq()-t*t,rr=c.r*c.r*.7;if(dd<rr){const th=t-Math.sqrt(rr-dd);if(!best||th<best.t)best={t:Math.max(0,th),chunk:c}}}
+    if(this.air)return best?{...best,p:o.clone().addScaledVector(d,best.t),hit:true}:{t:max,p:o.clone().addScaledVector(d,max),hit:false};
     const lim=best?best.t:max;let t=0,step=1.5,prevAbove=o.y-this.hAt(o.x,o.z);
     if(prevAbove>0)for(t=step;t<=lim;t+=step){const x=o.x+d.x*t,y=o.y+d.y*t,z=o.z+d.z*t,a=y-this.hAt(x,z);if(a<=0){let lo=t-step,hi=t;for(let k=0;k<6;k++){const m=(lo+hi)/2;if(o.y+d.y*m-this.hAt(o.x+d.x*m,o.z+d.z*m)>0)lo=m;else hi=m}best={t:hi,chunk:null};break}step=Math.min(6,Math.max(1.5,a*.5))}
     if(!best)return{t:max,p:o.clone().addScaledVector(d,max),hit:false};return{t:best.t,p:o.clone().addScaledVector(d,best.t),hit:true,chunk:best.chunk}}
   update(dt){this.sky.u.uTime.value+=dt;
+    this.T.mesh.material.userData.damage.value=this.sky.u.damage.value=this.pct();
+    this.sky.u.pulse.value=Math.max(0,this.sky.u.pulse.value-dt*1.2);
+    if(this.gust){
+      const g=this.gust;g.t+=dt;
+      for(const c of this.chunks)if(c.alive&&c.kind==='chioma'){
+        const d=Math.hypot(c.c.x-g.x,c.c.z-g.z);
+        const k=Math.max(0,1-d/g.r)*Math.sin(Math.min(1,g.t)*Math.PI*2)*(1-Math.min(1,g.t));
+        c.m.position.copy(c.c).addScaledVector(V(c.c.x-g.x,0,c.c.z-g.z).normalize(),k*c.r*.46);
+      }
+      if(g.t>=1)this.gust=null;
+    }
     if(this.dirtyN){this.nT-=dt;if(this.nT<=0){this.T.g.computeVertexNormals();this.dirtyN=false;this.nT=.12}}
     // la roccia fusa si raffredda
     this.heatT-=dt;if(this.heatT<=0&&this.hot.size){this.heatT=.1;const H=this.T.heat;for(const [i,v] of this.hot){const nv=v-.1*.09;if(nv<=0){H[i]=0;this.hot.delete(i)}else{H[i]=nv;this.hot.set(i,nv)}}this.T.g.attributes.heat.needsUpdate=true}
     // corpi in caduta
     for(let i=this.bodies.length-1;i>=0;i--){const b=this.bodies[i],m=b.m;b.life+=dt;b.v.y-=9.8*dt;m.position.addScaledVector(b.v,dt);m.rotation.x+=b.av.x*dt;m.rotation.y+=b.av.y*dt;m.rotation.z+=b.av.z*dt;
       const gh=this.hAt(m.position.x,m.position.z);
+      if(this.air&&m.position.y<gh){this.scene.remove(m);this.bodies.splice(i,1);continue}
       if(m.position.y-b.r*.5<gh){const sp=b.v.length();
         if(b.brk&&sp>5){this.scene.remove(m);this.bodies.splice(i,1);const c=b.chunk;c.c.copy(m.position);c.alive=true;this.destroyed--;this.breakChunk(c,V(m.position.x,gh-3,m.position.z),sp*.35);if(this.onImpact)this.onImpact(m.position,c.r);continue}
         m.position.y=gh+b.r*.5;b.v.y=Math.abs(b.v.y)*.3;b.v.x*=.55;b.v.z*=.55;b.av.multiplyScalar(.6);
@@ -270,5 +332,5 @@ export class World{
   dispose(){this.real.remove(this.root);this.T.g.dispose();this.sun.shadow.dispose();
     this.sky.m.geometry.dispose();
     this.water?.geometry.dispose();
-    for(const m of [this.sky.m.material,this.T.mesh.material,this.rockMat,this.fragMat,
+    for(const m of [...this.decor,this.sky.m.material,this.T.mesh.material,this.rockMat,this.fragMat,
       this.water?.material,this.bark,this.leaves,this.tips])m?.dispose()}}
