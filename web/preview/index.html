@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Aura · Beta 0.4.0</title>
+<title>Aura · Beta 0.5.0</title>
 <meta name="robots" content="noindex">
-<meta name="claude:search" content="Aura: gioco 3D in prima persona in cui si lanciano onde di energia, colpi e sfere luminose con i gesti delle mani davanti alla webcam, oppure con mouse e tastiera. Si distrugge un canyon desertico pieno di guglie di roccia, archi e rovine, con esplosioni, crateri e crolli, e si combatte contro due guerrieri volanti con aura, fino agli scontri tra onde. Ispirato agli anime di combattimento con onde energetiche.">
-<meta name="description" content="Aura: onde di energia, colpi e sfere guidati dalle tue mani davanti alla webcam. Esplora sette arene e affronta due avversari.">
+<meta name="claude:search" content="Aura: gioco 3D in prima persona in cui si lanciano onde di energia, colpi e sfere luminose con i gesti delle mani davanti alla webcam, oppure con mouse e tastiera. Si distrugge un canyon desertico pieno di guglie di roccia, archi e rovine, con esplosioni, crateri e crolli, e si combatte contro tre guerrieri volanti con aura, fino agli scontri tra onde. Ispirato agli anime di combattimento con onde energetiche.">
+<meta name="description" content="Aura: onde di energia, colpi e sfere guidati dalle tue mani davanti alla webcam. Esplora sette arene e affronta tre avversari.">
 <meta name="theme-color" content="#120a06">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="vendor/fonts/oxanium-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -25,9 +25,9 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 .bar b{display:block;height:100%;width:100%;background:#5be39a;border-radius:5px;transition:width .12s}
 #kib{background:linear-gradient(90deg,#2a8cff,var(--acc))}
 #info{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;white-space:nowrap;text-shadow:0 1px 8px #000}
-#info b{display:block;font-size:19px}#info span{font-size:14px;color:var(--dim)}
-#ebar{position:absolute;left:50%;top:62px;transform:translateX(-50%);width:min(420px,60vw);display:none}#ebar.on{display:block}
-#ebar span{font-size:13px;color:#ffc9b8;text-shadow:0 1px 4px #000}#ebar i{display:block;height:10px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden;border:1px solid rgba(255,140,110,.4)}#ebar b{display:block;height:100%;background:linear-gradient(90deg,#ff3a2a,#ff8a3a);transition:width .15s}
+#info b{display:block;font-size:19px;line-height:1.2}#info span{display:block;line-height:1.2;margin-top:2px;font-size:14px;color:var(--dim)}
+#ebar{position:absolute;left:50%;top:59px;transform:translateX(-50%);width:min(380px,38vw);display:none}#ebar.on{display:block}
+#ebar i{display:block;height:10px;border-radius:5px;background:rgba(0,0,0,.4);overflow:hidden;border:1px solid rgba(255,140,110,.4)}#ebar b{display:block;height:100%;background:linear-gradient(90deg,#ff3a2a,#ff8a3a);transition:width .15s}
 #msg{position:fixed;left:0;right:0;top:24%;text-align:center;font-size:clamp(28px,5.4vw,58px);font-weight:800;line-height:1.05;padding:0 16px;text-shadow:0 0 28px rgba(255,170,90,.9),0 2px 6px #000;opacity:0;transition:opacity .35s;pointer-events:none;letter-spacing:.02em}
 #msg small{display:block;font-size:clamp(15px,2.2vw,21px);font-weight:500;color:var(--dim);margin-top:10px;text-shadow:0 1px 8px #000}
 #flash{position:fixed;inset:0;pointer-events:none;background:#fff;opacity:0}
@@ -36,7 +36,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1
 #ret{position:fixed;left:0;top:0;width:64px;height:64px;margin:-32px 0 0 -32px;pointer-events:none;display:none}
 #ret.on{display:block}#ret circle{fill:none}
 #tgt{position:fixed;left:0;top:0;width:46px;height:46px;margin:-23px 0 0 -23px;border:2px solid rgba(255,120,90,.85);border-radius:8px;pointer-events:none;display:none;box-shadow:0 0 10px rgba(255,80,40,.6)}#tgt.warn{border-color:#fff;animation:blink .25s ease-in-out infinite alternate}#tgt.off{border-radius:50%;width:26px;height:26px;margin:-13px 0 0 -13px;background:rgba(255,90,60,.6)}
-#warn{position:fixed;left:50%;top:30%;transform:translateX(-50%);font-size:22px;font-weight:800;color:#ffd0b8;text-align:center;text-shadow:0 0 18px #ff3a1a,0 2px 4px #000;opacity:0;transition:opacity .2s;pointer-events:none}
+#warn{position:fixed;left:50%;bottom:21%;transform:translateX(-50%);font-size:clamp(12px,1.6vw,19px);background:#100818db;padding:6px 12px;border-radius:10px;font-weight:800;color:#ffd0b8;text-align:center;text-shadow:0 0 18px #ff3a1a,0 2px 4px #000;opacity:0;transition:opacity .2s;pointer-events:none}
 #warn.on{opacity:1;animation:blink .3s ease-in-out infinite alternate}@keyframes blink{to{color:#ff6a3a}}
 #strug{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);width:min(520px,80vw);display:none;text-align:center;pointer-events:none}
 #strug.on{display:block}#strug .t{font-size:24px;font-weight:800;text-shadow:0 0 18px rgba(255,200,120,.9),0 2px 4px #000}
@@ -135,6 +135,9 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
   #side{top:50px}
   .bars{width:24vw}
   #info span{font-size:11px}
+  #info b{font-size:16px}
+  #ebar{top:50px}
+  #ebar i{height:6px}
   #camstat{font-size:11px}
 }
 @media(max-height:500px){
@@ -144,10 +147,27 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
   #menu .modes button{min-height:0;font-size:12px;padding:9px}
   #menu .modes button b{font-size:15px}
   #menu .arenas button{min-width:0;padding:5px 8px;font-size:12px;min-height:32px}
+  #menu .row button{min-height:32px;font-size:13px;padding:6px 9px}
   .bars{gap:3px}
   .bar span{font-size:11px}
   #gest{transform:scale(.62)}
 }
+#mF1{--tint:#167878}
+#mF2{--tint:#9a2741}
+#mF3{--tint:#5442b1}
+.modes button{overflow:hidden;background:linear-gradient(180deg,var(--tint),#090e1ef5 60%);border-color:color-mix(in srgb,var(--tint) 75%,white);padding-top:0;align-content:start}
+.modes button:hover{border-color:white;box-shadow:0 0 16px var(--tint)}
+.modes img{display:block;width:calc(100% + 36px);margin:0 -18px 12px;object-fit:cover;object-position:center 25%;background:radial-gradient(ellipse at 50% 70%,#ffffff66,transparent 70%);border-bottom:1px solid #ffffff44}
+.modes button em:empty{display:none}
+@media(max-height:500px){
+  #menu .modes button{padding-top:0}
+  .modes img{height:clamp(54px,23vh,114px);width:calc(100% + 18px);margin:0 -9px 5px}
+}
+@media(max-width:760px) and (min-height:501px){
+  .modes img{float:left;width:42%;margin:0 12px 0 -18px}
+  .modes button b{margin-top:8px;font-size:16px}
+}
+#tgt:not(.off){width:var(--span);height:var(--span);margin:0;transform:translate(-50%,-50%);mask:linear-gradient(90deg,black 14%,transparent 14% 86%,black 86%) intersect,linear-gradient(black 14%,transparent 14% 86%,black 86%)}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
 </head>
@@ -165,7 +185,7 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
     <div class="bar"><span><strong id="formName">Potenziale</strong><em id="pt"></em></span><i><b id="pb"></b></i></div>
   </div>
   <div id="info"><b id="mname">Canyon libero</b><span id="mstat"></span></div>
-  <div id="ebar"><span id="ename">Avversario</span><i><b id="eb"></b></i></div>
+  <div id="ebar"><i><b id="eb"></b></i></div>
 </div>
 <svg id="ret" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="13" stroke="rgba(255,255,255,.85)" stroke-width="2"/><circle id="retC" cx="32" cy="32" r="22" stroke="#49b8ff" stroke-width="4" stroke-dasharray="0 200" transform="rotate(-90 32 32)"/><circle cx="32" cy="32" r="2" fill="#fff"/></svg>
 <div id="tgt"></div><div id="flash"></div><div id="hurt"></div>
@@ -182,7 +202,7 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
 
 <div class="screen on" id="start"><div class="card">
   <h1>AURA</h1>
-  <p class="sub">Raccogli l'energia tra le mani e scatenala: onde, colpi e sfere guidati dai tuoi gesti davanti alla webcam. Esplora sette arene distruttibili, poi affronta due avversari.</p>
+  <p class="sub">Raccogli l'energia tra le mani e scatenala: onde, colpi e sfere guidati dai tuoi gesti davanti alla webcam. Esplora sette arene distruttibili, poi affronta tre avversari.</p>
   <div class="row"><button class="big main" id="bHand" type="button">Gioca con le mani (webcam)</button><button class="big" id="bMouse" type="button">Gioca con mouse e tastiera</button></div>
   <div id="err" role="alert"></div>
   <div class="how" id="how"></div>
@@ -205,11 +225,11 @@ input[type=range]{accent-color:#ff9a3a;width:120px}
     <button class="dwell" id="tempest" type="button">Tempest</button>
   </div>
   <div class="modes">
-    <button class="dwell" id="mDemo" type="button"><b>Allenamento libero</b>Distruggi le formazioni dell’arena. Energia infinita: prova tutte le tecniche.<em id="recDemo"></em></button>
-    <button class="dwell" id="mF1" type="button"><b>Combattimento 1</b>Vesk il Predone: veloce, raffiche di colpi, schiva. Usa la guardia e colpiscilo quando si ferma.<em id="recF1"></em></button>
-    <button class="dwell" id="mF2" type="button"><b>Combattimento 2</b>Kragor il Colosso: onde potenti. Vinci gli scontri di onde e abbatti la sua sfera.<em id="recF2"></em></button>
+    <button class="dwell" id="mF1" type="button"><img alt="" src="vesk.webp"><b>Vesk il Predone</b>Schiva le raffiche e colpiscilo quando rallenta.<em id="recF1"></em></button>
+    <button class="dwell" id="mF2" type="button"><img alt="" src="kragor.webp"><b>Kragor il Colosso</b>Resisti alle onde e colpiscilo durante la ritirata.<em id="recF2"></em></button>
+    <button class="dwell" id="mF3" type="button"><img alt="" src="titan.webp"><b>Titano Galattico</b>Para da vicino. A distanza, intercetta la sfera.<em id="recF3"></em></button>
   </div>
-  <div class="row"><button class="dwell" id="mLab" type="button">Laboratorio dei gesti</button><button class="dwell" id="mBack" type="button">Indietro</button></div>
+  <div class="row"><button class="dwell" id="mDemo" type="button">Allenamento libero<em id="recDemo"></em></button><button class="dwell" id="mLab" type="button">Laboratorio dei gesti</button><button class="dwell" id="mBack" type="button">Indietro</button></div>
   <p class="note" id="menuNote"></p>
 </div></div>
 <div class="screen" id="calib"><div class="card"><h2>Calibrazione</h2><p class="note" style="margin-top:0">Serve a riconoscere bene i tuoi gesti. Una mano alla volta va benissimo.</p>

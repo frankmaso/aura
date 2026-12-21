@@ -14,83 +14,112 @@ const POSE={
   sky:{sp:-.2,hd:-.5,sh:[[-2.9,.25],[-2.9,-.25]],el:[-.1,-.1],th:[[-.2,.08],[-.2,-.08]],kn:[.5,.5]},
   hurt:{sp:-.6,hd:-.4,sh:[[.9,1.1],[.9,-1.1]],el:[-.3,-.3],th:[[.5,.2],[.3,-.2]],kn:[.3,.6]},
   guard:{sp:.25,hd:.25,sh:[[-1.3,-.55],[-1.3,.55]],el:[-1.6,-1.6],th:[[-.5,.1],[-.3,-.1]],kn:[1.1,.9]}};
-function limb(r,len,mat){const g=new THREE.CapsuleGeometry(r,len,4,10);g.translate(0,-len/2-r*.3,0);return new THREE.Mesh(g,mat)}
-function makeFighter(o){
-  const sc=o.scale||1,g=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:o.skin,roughness:.55,metalness:.05}),arm=new THREE.MeshStandardMaterial({color:o.armor,roughness:.35,metalness:.55}),
-    cloth=new THREE.MeshStandardMaterial({color:o.cloth,roughness:.85}),eye=new THREE.MeshBasicMaterial({color:new THREE.Color(o.eye).multiplyScalar(3)});
-  const body=new THREE.Group();body.scale.setScalar(sc);g.add(body);
-  const hips=new THREE.Group();hips.position.y=1.0;body.add(hips);
-  const pel=new THREE.Mesh(new THREE.CapsuleGeometry(.15,.12,4,10),cloth);pel.rotation.z=Math.PI/2;pel.scale.set(1,1.2,.8);hips.add(pel);
-  const belt=new THREE.Mesh(new THREE.TorusGeometry(.17,.035,6,20),arm);belt.rotation.x=Math.PI/2;belt.position.y=.08;belt.scale.set(1.05,.8,1);hips.add(belt);
-  const spine=new THREE.Group();spine.position.y=.1;hips.add(spine);
-  const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.32,4,12),skin);torso.position.y=.28;torso.scale.set(1.15,1,.75);spine.add(torso);
-  const chest=new THREE.Mesh(new THREE.SphereGeometry(.27,16,10,0,Math.PI*2,0,Math.PI*.6),arm);chest.position.y=.36;chest.scale.set(1.1,.95,.8);spine.add(chest);
-  const plate=new THREE.Mesh(new THREE.BoxGeometry(.4,.26,.08),arm);plate.position.set(0,.32,.14);plate.rotation.x=-.12;spine.add(plate);
-  const neck=new THREE.Group();neck.position.y=.58;spine.add(neck);
-  const nk=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,.1,10),skin);neck.add(nk);
-  const head=new THREE.Group();head.position.y=.16;neck.add(head);
-  const skull=new THREE.Mesh(new THREE.SphereGeometry(.13,18,14),skin);skull.scale.set(.92,1.12,1);head.add(skull);
-  const jaw=new THREE.Mesh(new THREE.BoxGeometry(.14,.08,.12),skin);jaw.position.set(0,-.08,.04);head.add(jaw);
-  for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.BoxGeometry(.045,.016,.02),eye);e.position.set(s*.045,.015,.118);e.rotation.z=s*.25;head.add(e)}
-  // capigliatura / corna (originali per ogni avversario)
-  for(let i=0;i<o.spikes;i++){const a=(i/o.spikes-.5)*2.4,c=new THREE.Mesh(new THREE.ConeGeometry(.035,o.spikeL*rand(.8,1.1),6),o.horn?arm:new THREE.MeshStandardMaterial({color:o.hair,roughness:.7}));
-    c.position.set(Math.sin(a)*.1,.08+Math.cos(a)*.04,-.04);c.rotation.set(-.9-rand(0,.3),0,-a*.7);head.add(c)}
-  const sh=[],el=[],hand=[],th=[],kn=[];
-  for(const s of[-1,1]){const S=new THREE.Group();S.position.set(s*.27,.48,0);spine.add(S);sh.push(S);
-    const pad=new THREE.Mesh(new THREE.SphereGeometry(.11,12,8,0,Math.PI*2,0,Math.PI*.55),arm);pad.scale.set(1.2,.8,1.1);pad.position.y=.03;S.add(pad);
-    S.add(limb(.065,.22,skin));const E=new THREE.Group();E.position.y=-.33;S.add(E);el.push(E);
-    E.add(limb(.055,.2,skin));const br=new THREE.Mesh(new THREE.CylinderGeometry(.068,.06,.14,10),arm);br.position.y=-.18;E.add(br);
-    const H=new THREE.Mesh(new THREE.SphereGeometry(.06,10,8),skin);H.position.y=-.33;E.add(H);hand.push(H)}
-  for(const s of[-1,1]){const T=new THREE.Group();T.position.set(s*.11,-.05,0);hips.add(T);th.push(T);T.add(limb(.08,.32,cloth));
-    const K=new THREE.Group();K.position.y=-.45;T.add(K);kn.push(K);K.add(limb(.065,.3,cloth));
-    const boot=new THREE.Mesh(new THREE.BoxGeometry(.11,.16,.22),arm);boot.position.set(0,-.43,.04);K.add(boot)}
-  g.traverse(m=>{if(m.isMesh)m.castShadow=true});
-  // aura
-  const aura=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:new THREE.Color(o.aura).multiplyScalar(1.3),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.5}));
-  aura.scale.set(3*sc,4.2*sc,1);aura.position.y=1.15*sc;g.add(aura);
-  const light=new THREE.PointLight(o.aura,60,25,1.4);light.position.y=1.2*sc;g.add(light);
-  return{g,body,hips,spine,head,sh,el,hand,th,kn,aura,light,sc}}
+import {makeFighter} from './guerrieri.js';
 function applyPose(m,p,k){const L=(a,b)=>lerp(a,b,k);
   m.spine.rotation.x=L(m.spine.rotation.x,p.sp);m.head.rotation.x=L(m.head.rotation.x,p.hd);
   for(let i=0;i<2;i++){m.sh[i].rotation.x=L(m.sh[i].rotation.x,p.sh[i][0]);m.sh[i].rotation.z=L(m.sh[i].rotation.z,p.sh[i][1]);m.el[i].rotation.x=L(m.el[i].rotation.x,p.el[i]);
     m.th[i].rotation.x=L(m.th[i].rotation.x,p.th[i][0]);m.th[i].rotation.z=L(m.th[i].rotation.z,p.th[i][1]);m.kn[i].rotation.x=L(m.kn[i].rotation.x,p.kn[i])}}
 
 export const AVVERSARI={
-  vesk:{nome:'Vesk il Predone',sub:'Veloce e sfuggente: para le raffiche, colpiscilo quando si ferma',hp:150,skin:0x5f7d6e,armor:0x1d2a33,cloth:0x23262e,hair:0x0d0f12,eye:0xffa020,aura:0xff8a2a,beam:0xffa040,spikes:5,spikeL:.16,horn:false,
-    scale:1,speed:1.3,volley:[3,6],gap:.28,blastV:42,dmg:6,beamP:.25,push:.5,dodge:.45,beamDmg:24},
-  kragor:{nome:'Kragor il Colosso',sub:'Forte e implacabile: vinci gli scontri di onde',hp:280,skin:0x7a4a3e,armor:0x2a1418,cloth:0x18121a,hair:0x000000,eye:0xff2a50,aura:0xc02aff,beam:0xd04aff,spikes:2,spikeL:.32,horn:true,
-    scale:1.4,speed:.85,volley:[2,4],gap:.45,blastV:36,dmg:9,beamP:.5,push:.78,dodge:.15,beamDmg:32,sky:true}};
+  vesk:{nome:'Vesk il Predone',sub:'Veloce e sfuggente: para le raffiche, colpiscilo quando si ferma',hp:150,style:'scout',skin:0x357772,armor:0x26bcb4,cloth:0x101b30,trim:0xff9f37,eye:0xffeb68,aura:0xff7720,beam:0xffa040,
+    near:6,far:23,scale:1.18,speed:1.3,volley:[3,6],gap:.28,blastV:42,dmg:6,beamP:.25,push:.5,dodge:.45,beamDmg:24},
+  kragor:{nome:'Kragor il Colosso',sub:'Forte e implacabile: vinci gli scontri di onde',hp:280,style:'crusher',skin:0x783c50,armor:0xbf2738,cloth:0x221628,trim:0xffb94c,eye:0xff62ee,aura:0xc02aff,beam:0xd04aff,
+    near:8,far:28,scale:1.65,speed:.85,volley:[2,4],gap:.45,blastV:36,dmg:9,beamP:.5,push:.78,dodge:.15,beamDmg:32,sky:true},
+  titan:{nome:'Titano Galattico',sub:'Schiva le raffiche da vicino. Quando arretra, preparati alla sfera.',hp:440,
+    style:'titan',skin:0x634cb5,armor:0xd5e9ff,cloth:0x161039,trim:0xffb635,eye:0x39faff,aura:0x5347ff,beam:0x39dfff,
+    near:12,far:39,scale:3.25,speed:1.05,volley:[3,4],gap:.4,blastV:38,dmg:10,beamP:.55,push:.9,dodge:.08,beamDmg:34,sky:true}};
 
 export class Fighter{
   constructor(ctx,key){const o=AVVERSARI[key];this.o=o;this.key=key;this.ctx=ctx;this.m=makeFighter(o);ctx.scene.add(this.m.g);
     this.hp=this.max=o.hp;this.alive=true;this.r=.9*o.scale;this.pos0=V(0,ctx.camPos().y+40,-160);this.m.g.position.copy(this.pos0);
     this.vel=V();this.tgt=V();this.state='arrive';this.st=0;this.pose='move';this.dash=0;this.dashV=V();this.knock=V();this.flash=0;
     this.beamFx=new Beam(ctx.scene,o.beam);this.bolts=new Bolts(ctx.scene,14);this.orb=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:new THREE.Color(o.beam).multiplyScalar(2.5),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));this.orb.visible=false;ctx.scene.add(this.orb);
-    this.beam=null;this.phase2=false;this.cool=2;this.ghost=[]}
+    this.clock=0;this.approaching=false;this.passes=0;this.beam=null;this.phase2=false;this.cool=2;this.ghost=[]}
   pos(){return this.m.g.position.clone().add(V(0,1.15*this.o.scale,0))}
   handsPos(){const a=V(),b=V();this.m.hand[0].getWorldPosition(a);this.m.hand[1].getWorldPosition(b);return a.lerp(b,.5)}
-  pickSpot(){const c=this.ctx.camPos();return V(rand(-17,17),c.y+rand(-3.5,4.5),c.z+rand(-27,-12))}
+  // Alterna passaggi ravvicinati e ritirate, con corsie libere davanti al giocatore.
+  pickSpot(){
+    const c=this.ctx.camPos(),w=this.ctx.world,o=this.o;
+    this.approaching=!this.approaching;
+    this.passes++;
+    this.origin=this.m.g.position.clone();
+    this.moveT=0;
+    this.side=Math.random()<.5?-1:1;
+    const depth=(this.approaching?o.near:o.far)*rand(.95,1.08);
+    let goal;
+    for(const lane of [this.side,-this.side,0]){
+      const x=c.x+depth*lane*rand(.23,.48),z=c.z-depth;
+      const y=c.y-o.scale+depth*(this.approaching?rand(-.16,.06):rand(.03,.24));
+      goal=V(x,Math.max(w.hAt(x,z)+.45,y),z);
+      const delta=goal.clone().add(V(0,o.scale,0)).sub(c),len=delta.length();
+      if(!w.ray(c,delta.normalize(),len+o.scale).hit)break;
+    }
+    this.duration=clamp(this.origin.distanceTo(goal)/(15*o.speed*(this.phase2?1.2:1)),.8,2.4);
+    return goal;
+  }
+  // Dopo il teletrasporto ricalcola la stessa manovra dalla posizione corrente.
+  redirect(c){
+    this.origin=this.m.g.position.clone();
+    this.moveT=0;
+    const d=this.approaching?this.o.near:this.o.far;
+    this.tgt.set(c.x+this.side*d*.28,c.y-this.o.scale,c.z-d);
+    this.tgt.y=Math.max(this.tgt.y,this.ctx.world.hAt(this.tgt.x,this.tgt.z)+.45);
+    this.duration=clamp(this.origin.distanceTo(this.tgt)/(15*this.o.speed),.8,2.4);
+  }
+  fly(dt,c){
+    const p=this.m.g.position;
+    this.moveT+=dt;
+    const t=Math.min(1,this.moveT/this.duration),arc=Math.sin(Math.PI*t);
+    p.lerpVectors(this.origin,this.tgt,t*t*(3-2*t));
+    p.x+=arc*this.side*(this.key==='vesk'?4:2.4);
+    p.y+=arc*this.o.scale*1.35;
+    p.z=Math.min(c.z-this.o.near*.84,p.z);
+    if(t<1){
+      if(Math.random()<dt*32*arc){
+        const trail=this.origin.clone().sub(this.tgt).normalize().multiplyScalar(5);
+        for(const s of [-1,1])this.ctx.fx.spark.emit(this.pos().add(V(s*.38,.33,0).multiplyScalar(this.o.scale)),
+          trail,.17*this.o.scale,0,.32,.88,new THREE.Color(this.o.eye).multiplyScalar(2));
+      }
+      return;
+    }
+    if(this.cool>0&&this.key==='titan'){this.state='hover';this.st=this.cool;return}
+    if(this.cool>0){this.state='hover';this.st=rand(.35,.68);return}
+    this.attack();
+  }
+  attack(){
+    const titan=this.key==='titan';
+    if(titan&&!this.approaching){
+      if(this.phase2||this.passes%4===0)this.startSky();else this.startCharge();
+    }else if(!titan&&Math.random()<this.o.beamP)this.startCharge();
+    else if(!titan&&this.o.sky&&this.phase2&&Math.random()<.4)this.startSky();
+    else{this.state='volley';this.n=Math.round(rand(...this.o.volley));this.st=.66;this.hand=1}
+  }
   hit(dmg,p,dir,kind){if(!this.alive)return;if(this.state==='guard'){dmg*=.35;this.ctx.fx.spark.emit(p,V(rand(-3,3),rand(0,4),rand(-3,3)),.4,0,.4,1,new THREE.Color(2,2,2))}
     this.hp-=dmg;this.flash=.15;this.ctx.onEnemyHit&&this.ctx.onEnemyHit(this,dmg);
     if((kind==='onda'||kind==='esplosione'||kind==='scontro')&&this.state!=='knock'){this.state='knock';this.st=kind==='scontro'?1.4:.6;this.knock.copy(dir).setY(Math.max(dir.y,.1)).normalize().multiplyScalar(kind==='scontro'?55:kind==='esplosione'?25:14);this.stopBeam()}
-    else if((kind==='colpo'&&Math.random()<.35||kind==='disco')&&this.state!=='knock'&&this.state!=='beam'){this.state='stun';this.st=kind==='disco'?.6:.35}
+    else if((kind==='colpo'&&Math.random()<.35||kind==='disco')&&this.state!=='knock'&&this.state!=='beam'){this.stopBeam();this.state='stun';this.st=kind==='disco'?.6:.35}
     if(this.hp<=0){this.hp=0;this.die()}}
   die(){this.alive=false;this.state='dead';this.st=0;this.stopBeam();this.vel.set(0,-2,-8);sfx.boom(6,this.pos().distanceTo(this.ctx.camPos()))}
-  stopBeam(){this.beam=null;this.beamFx.visible(false);this.orb.visible=false;this.bolts.clear()}
+  dropSky(){
+    if(!this.skyB)return;
+    this.ctx.scene.remove(this.skyB);this.skyB.material.dispose();this.skyB=null;
+  }
+  stopBeam(){this.dropSky();this.beam=null;this.beamFx.visible(false);this.orb.visible=false;this.bolts.clear()}
   // telegrafa un colpo con un bagliore alla mano, poi spara
-  shoot(){const p=this.pos(),c=this.ctx.camPos(),hi=this.st;const h=V();this.m.hand[this.hand].getWorldPosition(h);
+  shoot(){const c=this.ctx.camPos();const h=V();this.m.hand[this.hand].getWorldPosition(h);
     const miss=Math.random()<.25,to=c.clone().add(V(miss?rand(-3,3):rand(-.4,.4),miss?rand(-2,2):rand(-.5,.3),0)),v=to.sub(h).normalize().multiplyScalar(this.o.blastV*(this.phase2?1.2:1));
-    this.ctx.fx.ball(h,v,this.key==='kragor'?.5:.35,this.o.beam,{owner:'enemy',dmg:this.o.dmg*(this.phase2?1.25:1),boom:3});sfx.blast()}
-  update(dt){const m=this.m,g=m.g,c=this.ctx.camPos(),o=this.o;this.st-=dt;this.cool-=dt;this.flash-=dt;
+    this.ctx.fx.ball(h,v,this.key==='titan'?.68:this.key==='kragor'?.5:.35,this.o.beam,{owner:'enemy',dmg:this.o.dmg*(this.phase2?1.25:1),boom:3});sfx.blast()}
+  update(dt){const m=this.m,g=m.g,c=this.ctx.camPos(),o=this.o;this.clock+=dt;this.st-=dt;this.cool-=dt;this.flash-=dt;
     let pose=this.pose;
     if(this.alive&&this.hp<this.max*.5&&!this.phase2&&o.sky){this.phase2=true;m.aura.material.color.set(0xff2a40).multiplyScalar(1.6);m.light.color.set(0xff2a40);this.ctx.onPhase&&this.ctx.onPhase(this)}
-    const sp=o.speed*(this.phase2?1.25:1);
     switch(this.state){
-      case'arrive':{const A=V(0,c.y+1,c.z-22);g.position.lerp(A,1-Math.exp(-dt*1.6));pose='move';if(g.position.distanceTo(A)<3){this.state='taunt';this.st=1.5}break}
+      case'arrive':{const A=V(c.x,Math.max(c.y-o.scale*.65,this.ctx.world.hAt(c.x,c.z-o.far)+.5),c.z-o.far);g.position.lerp(A,1-Math.exp(-dt*1.6));pose='move';if(g.position.distanceTo(A)<3){this.state='taunt';this.st=1.5}break}
       case'taunt':{pose='idle';if(this.st<=0){this.state='move';this.tgt.copy(this.pickSpot())}break}
-      case'move':{pose='move';const d=this.tgt.clone().sub(g.position),L=d.length();g.position.addScaledVector(d.normalize(),Math.min(L,dt*14*sp));
-        if(L<1){if(this.cool<=0){const r=Math.random();if(r<o.beamP)this.startCharge();else if(o.sky&&this.phase2&&r<o.beamP+.2)this.startSky();else{this.state='volley';this.n=Math.round(rand(...o.volley));this.st=.5;this.hand=1}}else{this.state='hover';this.st=rand(.4,1.1)}}break}
-      case'hover':{pose='idle';if(this.st<=0){this.state='move';this.tgt.copy(this.pickSpot())}break}
+      case'move':pose='move';this.fly(dt,c);break;
+      case'hover':{pose='idle';if(this.st<=0){
+        if(this.key==='titan')this.attack();
+        else{this.state='move';this.tgt.copy(this.pickSpot())}
+      }break}
       case'volley':{pose=this.hand?'blastR':'blastL';const h=V();m.hand[this.hand].getWorldPosition(h);
         if(this.st<.3){this.orb.visible=true;this.orb.position.copy(h);this.orb.scale.setScalar((.3-this.st)*3+.2)}
         if(this.st<=0){this.orb.visible=false;this.shoot();this.n--;this.hand=1-this.hand;this.st=o.gap*(this.phase2?.8:1)+.3;if(this.n<=0){this.state='move';this.cool=rand(1,2.4);this.tgt.copy(this.pickSpot())}}break}
@@ -98,9 +127,9 @@ export class Fighter{
         this.bolts.around(h,.15+k*.4,4+(k*8|0),new THREE.Color(o.beam).multiplyScalar(2.5));if(Math.random()<dt*10)sfx.crackle();
         if(this.st<=0){this.state='beam';this.st=2.4;this.beam={t:0,len:0};this.orb.visible=false;this.bolts.clear();sfx.release(1);this.ctx.onEnemyBeam&&this.ctx.onEnemyBeam(this)}break}
       case'beam':{pose='fire';this.updBeam(dt);if(this.st<=0&&!this.clash){this.stopBeam();this.state='move';this.cool=rand(1.5,3);this.tgt.copy(this.pickSpot())}break}
-      case'sky':{pose='sky';const top=g.position.clone().add(V(0,3.5*o.scale+this.skyR,0));this.skyB.position.copy(top);this.skyR=Math.min(4,this.skyR+dt*1.4);this.skyB.scale.setScalar(this.skyR*4);
+      case'sky':{pose='sky';const top=g.position.clone().add(V(0,3.5*o.scale+this.skyR,0));this.skyB.position.copy(top);this.skyR=Math.min(this.key==='titan'?6:4,this.skyR+dt*(this.key==='titan'?2:1.4));this.skyB.scale.setScalar(this.skyR*4);
         this.bolts.around(top,this.skyR*.8,8,new THREE.Color(2.5,.6,1.2));
-        if(this.st<=0){this.ctx.scene.remove(this.skyB);this.bolts.clear();const v=c.clone().sub(top).normalize().multiplyScalar(11);
+        if(this.st<=0){this.dropSky();this.bolts.clear();const v=c.clone().sub(top).normalize().multiplyScalar(11);
           this.ctx.fx.ball(top,v,this.skyR*.8,0xff3a60,{owner:'enemy',dmg:38,boom:this.skyR*4,big:true,life:12});sfx.release(1.3);this.state='move';this.cool=3;this.tgt.copy(this.pickSpot())}break}
       case'stun':{pose='hurt';if(this.st<=0){this.state='move';this.tgt.copy(this.pickSpot())}break}
       case'knock':{pose='hurt';g.position.addScaledVector(this.knock,dt);this.knock.multiplyScalar(Math.exp(-dt*1.2));
@@ -114,17 +143,27 @@ export class Fighter{
         if(this.landed)g.position.y=Math.max(g.position.y,gh+.3);break}}
     // schivata dei colpi del giocatore (scatto con scie)
     if(this.alive&&['move','hover','volley'].includes(this.state)&&this.dash<=0){for(const b of this.ctx.fx.balls){if(b.owner!=='player'||b.dodged)continue;const rel=this.pos().sub(b.g.position);if(rel.length()<22&&rel.dot(b.v)>0){b.dodged=true;if(Math.random()<o.dodge){this.dash=.16;this.dashV.set(Math.sign(rand(-1,1))*50,rand(-8,12),0);break}}}}
-    if(this.dash>0){this.dash-=dt;g.position.addScaledVector(this.dashV,dt);if(Math.random()<.6)this.afterimage()}
-    for(let i=this.ghost.length-1;i>=0;i--){const q=this.ghost[i];q.t-=dt;q.s.material.opacity=q.t*1.2;if(q.t<=0){this.ctx.scene.remove(q.s);this.ghost.splice(i,1)}}
+    if(this.dash>0){this.dash-=dt;g.position.addScaledVector(this.dashV,dt);if(this.state==='move')this.origin.addScaledVector(this.dashV,dt);if(Math.random()<.6)this.afterimage()}
+    for(let i=this.ghost.length-1;i>=0;i--){const q=this.ghost[i];q.t-=dt;q.s.material.opacity=q.t*1.2;if(q.t<=0){this.ctx.scene.remove(q.s);q.s.material.dispose();this.ghost.splice(i,1)}}
     // guardia quando arriva un'onda e non sta attaccando
     if(this.alive&&this.ctx.playerBeam()&&['move','hover'].includes(this.state)&&Math.random()<dt*2){this.state='guard';this.st=1.2}
-    if(this.state!=='dead'){g.position.y=Math.max(g.position.y,this.ctx.world.hAt(g.position.x,g.position.z)+.4);const look=c.clone();look.y=g.position.y+(c.y-g.position.y)*.3;g.lookAt(look);g.position.y+=Math.sin(performance.now()/600)*.004}
+    if(this.state!=='dead'){
+      g.position.z=Math.min(c.z-o.near*.84,g.position.z);
+      g.position.y=Math.max(g.position.y,this.ctx.world.hAt(g.position.x,g.position.z)+.4);const look=c.clone();look.y=g.position.y+(c.y-g.position.y)*.3;g.lookAt(look)}
     applyPose(m,POSE[pose],1-Math.exp(-dt*(pose==='hurt'?14:7)));
-    m.body.position.y=Math.sin(performance.now()/420)*.05;
+    m.body.position.y=Math.sin(this.clock*2.4)*.05*o.scale;
     // aura viva
-    const ai=(this.state==='charge'||this.state==='beam'||this.state==='sky'?1.6:1)*(this.phase2?1.4:1)*(this.alive?1:0);m.aura.material.opacity=lerp(m.aura.material.opacity,.35*ai+(this.flash>0?.6:0),.2);
-    m.light.intensity=60*ai+(this.flash>0?200:0);
-    if(this.alive&&Math.random()<dt*40*ai){const p=g.position.clone().add(V(rand(-.35,.35)*o.scale,rand(.1,2)*o.scale,rand(-.35,.35)*o.scale));this.ctx.fx.fire.emit(p,V(0,rand(2,4),0),rand(.2,.45)*o.scale,.2,rand(.3,.6),.55,new THREE.Color(o.aura).multiplyScalar(.9),{drag:2})}}
+    const ai=(this.state==='charge'||this.state==='beam'||this.state==='sky'?1.6:1)*(this.phase2?1.4:1)*(this.alive?1:0);m.aura.material.opacity=lerp(m.aura.material.opacity,.35*ai+(this.flash>0?.32:0),.2);
+    m.light.intensity=5*o.scale*o.scale*ai;
+    m.flare.value=Math.max(0,this.flash)*2;
+    if(m.halo){
+      m.halo.rotation.z+=dt*(this.phase2?1.4:.38);
+      m.halo.rotation.y=.28*Math.sin(this.clock*1.7);
+      m.halo.scale.setScalar((this.phase2?1.16:1)+.035*Math.sin(this.clock*4));
+    }
+    m.tails.forEach((tail,i)=>{tail.rotation.x=.22*Math.sin(this.clock*5+i)+.4*(pose==='move');});
+    m.body.rotation.z=lerp(m.body.rotation.z,this.state==='move'?-this.side*.17*Math.sin(Math.PI*this.moveT/this.duration):0,1-Math.exp(-dt*7));
+    if(this.alive&&Math.random()<dt*19*ai){const p=g.position.clone().add(V(rand(-.35,.35)*o.scale,rand(.1,2)*o.scale,rand(-.35,.35)*o.scale));this.ctx.fx.fire.emit(p,V(0,rand(2,4),0),rand(.2,.45)*o.scale,.2,rand(.3,.6),.55,new THREE.Color(o.aura).multiplyScalar(.9),{drag:2})}}
   afterimage(){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:new THREE.Color(this.o.aura).multiplyScalar(1.5),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.6}));
     s.position.copy(this.pos());s.scale.set(1.2*this.o.scale,2.4*this.o.scale,1);this.ctx.scene.add(s);this.ghost.push({s,t:.5})}
   startCharge(){this.state='charge';this.chT=this.phase2?1.3:1.8;this.st=this.chT;sfx.warn();this.ctx.onWarn&&this.ctx.onWarn(this)}
@@ -133,7 +172,16 @@ export class Fighter{
     if(this.clash){const d=this.clash.point.clone().sub(h),L=d.length();this.beamFx.set(h,d.normalize(),L,.55*this.o.scale,dt,false);return}
     const d=c.clone().sub(h),L=d.length();d.normalize();b.len=Math.min(L,b.len+dt*70);this.beamFx.set(h,d,b.len,.5*this.o.scale,dt,b.len>=L-.5);
     if(b.len>=L-.5){b.hitT=(b.hitT||0)-dt;if(b.hitT<=0){b.hitT=.2;this.ctx.hurtPlayer(this.o.beamDmg*.2,h)}}}
-  dispose(){this.stopBeam();this.ctx.scene.remove(this.m.g,this.orb,this.beamFx.g,this.beamFx.head,this.beamFx.headGlow,this.beamFx.muzzle,this.beamFx.light,this.beamFx.hl,this.bolts.lines);if(this.skyB)this.ctx.scene.remove(this.skyB);for(const q of this.ghost)this.ctx.scene.remove(q.s)}}
+  dispose(){
+    const materials=new Set();
+    this.m.g.traverse(m=>{if(m.isMesh)m.geometry.dispose();if(m.material)materials.add(m.material)});
+    for(const m of materials)m.dispose();
+    this.orb.material.dispose();
+    for(const q of this.ghost)q.s.material.dispose();
+    this.orb.visible=false;
+    for(const obj of [...this.beamFx.g.children,this.beamFx.head,this.beamFx.headGlow,this.beamFx.muzzle,this.bolts.lines])obj.material.dispose();
+    this.bolts.lines.geometry.dispose();
+    this.stopBeam();this.ctx.scene.remove(this.m.g,this.orb,this.beamFx.g,this.beamFx.head,this.beamFx.headGlow,this.beamFx.muzzle,this.beamFx.light,this.beamFx.hl,this.bolts.lines);for(const q of this.ghost)this.ctx.scene.remove(q.s)}}
 
 /* ---------------- scontro di onde ----------------
    Le due onde si incontrano: chi spinge di più sposta il punto d'incontro verso l'altro. */
@@ -141,6 +189,7 @@ export class Struggle{
   constructor(ctx,player,enemy){this.ctx=ctx;this.p=player;this.e=enemy;this.s=.5;this.t=0;this.point=V();this.over=false;this.press=0;this.tick=0;
     enemy.clash=this;player.struggle=this;enemy.st=99;this.flare=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:new THREE.Color(3,2.8,2.6),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));ctx.scene.add(this.flare);this.bolts=new Bolts(ctx.scene,20)}
   update(dt,pump){this.t+=dt;const a=this.ctx.camPos().add(V(0,-.5,-1.3)),b=this.e.handsPos();
+    if(!this.p.beam||this.e.state!=='beam')return this.end(null);
     // spinta del giocatore: carica dell'onda + pompaggio delle mani (o clic rapidi) + energia rimasta
     this.press=lerp(this.press,clamp(pump*.8,0,1.6),1-Math.exp(-dt*5));
     const kiK=this.p.ki>2?1:.35;if(!this.p.infinite)this.p.ki=Math.max(0,this.p.ki-dt*5);
