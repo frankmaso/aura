@@ -14,7 +14,7 @@ import {Fighter,Struggle,AVVERSARI} from './nemici.js';
 import * as Mano from './mano.js';
 import {Travel} from './mobilita.js';
 import {ARENAS,weather} from './arene.js';
-const VERSIONE='0.5.3';
+const VERSIONE='0.5.4';
 const travel=new Travel();
 let followX=0,followY=0;
 const isTouch=matchMedia('(pointer:coarse)').matches;
