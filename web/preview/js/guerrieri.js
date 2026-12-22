@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import {dotTex} from './util.js';
 
 const tau=Math.PI*2;
+// su telefoni e tablet modelli più leggeri (meno sezioni), stessa forma
+const LOW=typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches;
 const V3=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
 // tipo di superficie: colore, metallo, ruvidità, luce propria
 const K=(c,m=0,r=.6,lit=0)=>({c:new THREE.Color(c),m,r,lit});
@@ -71,7 +73,7 @@ function sculpt(bone,M){
   // tubo a sezione ellittica lungo un percorso; paint(x,y,z,lato,fronte) può cambiare il tipo per vertice
   function tube(k,pts,{n=8,ref=[0,0,1],lit,flat=false,loop=false,paint,sub=3}={}){
     const id=++pid;
-    if(!flat){n=Math.max(12,Math.round(n*2));if(!loop)pts=smoothPts(pts,sub)}
+    if(!flat){n=LOW?Math.max(8,Math.round(n*1.25)):Math.max(12,Math.round(n*2));if(!loop)pts=smoothPts(pts,LOW?Math.min(sub,2):sub)}
     const P=pts.map(q=>V3(q[0],q[1],q[2])),R=V3(...ref),L=P.length;
     const rings=P.map((c,j)=>{
       const a=P[loop?(j-1+L)%L:Math.max(0,j-1)],b=P[loop?(j+1)%L:Math.min(L-1,j+1)];
@@ -100,7 +102,7 @@ function sculpt(bone,M){
   // ellissoide orientato: muscoli, cupole, nocche
   function blob(k,c,axis,len,w,d,o={}){
     const a=V3(...axis).normalize(),pts=[];
-    for(let i=0;i<=10;i++){const t=-1+2*i/10,f=Math.sqrt(Math.max(0,1-t*t));pts.push([c[0]+a.x*len*t,c[1]+a.y*len*t,c[2]+a.z*len*t,w*f,d*f])}
+    const st=LOW?6:10;for(let i=0;i<=st;i++){const t=-1+2*i/st,f=Math.sqrt(Math.max(0,1-t*t));pts.push([c[0]+a.x*len*t,c[1]+a.y*len*t,c[2]+a.z*len*t,w*f,d*f])}
     tube(k,pts,{n:9,sub:1,ref:Math.abs(a.z)>.9?[0,1,0]:[0,0,1],...o});
   }
   // anello (bordi ripiegati di bracciali, stivali, cinture)
@@ -151,7 +153,7 @@ function sculpt(bone,M){
   }
   // intarsio: poligono convesso (x,y) adagiato sulla superficie zf, bordi netti
   function patch(k,zf,poly,{m=8,lift=.003,lit}={}){
-    const id=++pid;let P=poly.slice();
+    const id=++pid;if(LOW)m=Math.ceil(m/2);let P=poly.slice();
     let a2=0;P.forEach((p,i)=>{const q=P[(i+1)%P.length];a2+=p[0]*q[1]-q[0]*p[1]});if(a2<0)P=P.reverse();
     const cx=P.reduce((s,p)=>s+p[0],0)/P.length,cy=P.reduce((s,p)=>s+p[1],0)/P.length;
     const at=(x,y)=>[x,y,zf(x,y)+lift];

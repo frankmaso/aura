@@ -108,8 +108,11 @@ function clearTracking(){
   setPose('nessuna',performance.now()/1000);
   chips([]);
 }
+// tempo massimo tra due rilevamenti prima di dare la mano per persa: si adatta al ritmo reale
+// del dispositivo (su telefoni lenti i rilevamenti arrivano anche ogni 200-300 ms)
 export function expire(now){
-  if(I.seen&&now-I.last>.22){clearTracking();$('#camstat').textContent='Segnale assente'}
+  const lim=Math.min(.75,Math.max(.22,(I.detDt||0)*2.6));
+  if(I.seen&&now-I.last>lim){clearTracking();$('#camstat').textContent='Segnale assente'}
 }
 function processHands(res,now=performance.now()/1000){
   expire(now);
@@ -266,7 +269,9 @@ async function rebuildLandmarker(){if(!landMake||landRebuilding)return;landRebui
 export function detect(){
   if(!landmarker||video.readyState<2)return;if(RVFC){if(camFrames===camSeen)return;camSeen=camFrames}else{if(video.currentTime===lastVT)return;lastVT=video.currentTime;camOK=performance.now()}
   let res=null;const ts=lmTs=Math.max(lmTs+1,performance.now());try{res=landmarker.detectForVideo(video,ts);camErr=0}catch(e){if(++camErr>30)rebuildLandmarker();return}
-  I.samples=(I.samples||0)+1;processHands(res);drawPreview(res)}
+  I.samples=(I.samples||0)+1;
+  const tn=performance.now()/1000;if(I.detAt){const d=Math.min(1,tn-I.detAt);I.detDt=I.detDt?I.detDt*.8+d*.2:d}I.detAt=tn;
+  processHands(res);drawPreview(res)}
 export {processHands};
 async function loadModel(onProg){
   for(const url of [MODEL_LOCALE,MODEL_REMOTO]){try{const r=await fetch(url);if(!r.ok)continue;
