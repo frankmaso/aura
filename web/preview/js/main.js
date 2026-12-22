@@ -14,7 +14,7 @@ import {Fighter,Struggle,AVVERSARI} from './nemici.js';
 import * as Mano from './mano.js';
 import {Travel} from './mobilita.js';
 import {ARENAS,weather} from './arene.js';
-const VERSIONE='0.5.0';
+const VERSIONE='0.5.1';
 const travel=new Travel();
 let followX=0,followY=0;
 const isTouch=matchMedia('(pointer:coarse)').matches;
@@ -27,7 +27,9 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.
 renderer.shadowMap.enabled=!isTouch;renderer.shadowMap.type=THREE.PCFShadowMap;
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(68,1,.05,3000);
-const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));
+// la scena passa da un'immagine intermedia (per il bagliore): le diamo l'antialiasing (MSAA),
+// altrimenti i bordi e i personaggi lontani escono a scalini
+const composer=new EffectComposer(renderer,new THREE.WebGLRenderTarget(innerWidth,innerHeight,{type:THREE.HalfFloatType,samples:isTouch?2:4}));composer.addPass(new RenderPass(scene,camera));
 const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.7,.45,1.0);composer.addPass(bloom);composer.addPass(new OutputPass());
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);composer.setSize(w,h);camera.aspect=w/h;camera.fov=w/h<1.1?82:68;camera.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
@@ -305,7 +307,7 @@ function budget(now){
   fps=Math.round(frames*1000/(now-windowStart));frames=0;windowStart=now;
   fast=fps>48?fast+1:0;
   const ratio=renderer.getPixelRatio();
-  const next=clamp(ratio+(fps<25?-.2:fast>=3?.1:0),Math.min(.65,maxRatio),maxRatio);
+  const next=clamp(ratio+(fps<25?-.2:fast>=3?.1:0),Math.min(.8,maxRatio),maxRatio);
   if(next!==ratio){
     renderer.setPixelRatio(next);composer.setPixelRatio(next);fast=0;
   }
