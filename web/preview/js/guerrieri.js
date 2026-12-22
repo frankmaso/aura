@@ -11,21 +11,35 @@ function joint(parent,x,y,z){
 }
 
 function sculpt(bone,material){
-  const points=[],colors=[],lights=[];
-  function face(a,b,c,color,lit){
+  const points=[],colors=[],lights=[],softs=[];
+  function face(a,b,c,color,lit,soft=0){
     points.push(...a,...b,...c);
-    for(let i=0;i<3;i++){colors.push(color.r,color.g,color.b);lights.push(lit)}
+    for(let i=0;i<3;i++){colors.push(color.r,color.g,color.b);lights.push(lit);softs.push(soft)}
   }
-  // Sezioni ellittiche dal basso in alto [quota, raggi X/Z, offset X/Z].
+  // profilo più morbido: tra due sezioni ne inserisce una interpolata (Catmull-Rom)
+  function smoothRows(rows){
+    if(rows.length<3)return rows;
+    const R=rows.map(([y,w,d,x=0,z=0])=>[y,w,d,x,z]),out=[];
+    const cr=(p0,p1,p2,p3,t)=>.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t*t*t);
+    for(let i=0;i<R.length-1;i++){
+      const a=R[Math.max(0,i-1)],b=R[i],c=R[i+1],e=R[Math.min(R.length-1,i+2)];
+      out.push(b);
+      // le punte (raggio 0) restano punte: niente rigonfiamenti prima della chiusura
+      if(b[1]>0&&c[1]>0)out.push(b.map((_,k)=>k===1||k===2?Math.max(0,cr(a[k],b[k],c[k],e[k],.5)):cr(a[k],b[k],c[k],e[k],.5)));
+    }
+    out.push(R[R.length-1]);return out;
+  }
+  // Sezioni ellittiche dal basso in alto [quota, raggi X/Z, offset X/Z]. Superficie liscia.
   function shell(hex,rows,n=10,lit=0){
-    const color=new THREE.Color(hex);
+    const color=new THREE.Color(hex),soft=n>=8?1:0;
+    if(soft){n=Math.round(n*2);rows=smoothRows(rows)}
     let prev;
     for(const [y,w,d,x=0,z=0] of rows){
       const row=Array.from({length:n},(_,i)=>[x+w*Math.sin(i*tau/n),y,z+d*Math.cos(i*tau/n)]);
       if(prev)for(let i=0;i<n;i++){
         const j=(i+1)%n;
-        face(prev[i],prev[j],row[i],color,lit);
-        face(prev[j],row[j],row[i],color,lit);
+        face(prev[i],prev[j],row[i],color,lit,soft);
+        face(prev[j],row[j],row[i],color,lit,soft);
       }
       prev=row;
     }
@@ -46,7 +60,15 @@ function sculpt(bone,material){
     geo.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
     geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
     geo.setAttribute('glow',new THREE.Float32BufferAttribute(lights,1));
-    geo.computeVertexNormals();
+    // normali: lisce sulle superfici (media per vertice coincidente), nette su piastre e gemme
+    const N=new Float32Array(points.length),acc=new Map(),key=i=>Math.round(points[i]*2e3)+','+Math.round(points[i+1]*2e3)+','+Math.round(points[i+2]*2e3);
+    for(let f=0;f<points.length;f+=9){
+      const ax=points[f+3]-points[f],ay=points[f+4]-points[f+1],az=points[f+5]-points[f+2],bx=points[f+6]-points[f],by=points[f+7]-points[f+1],bz=points[f+8]-points[f+2];
+      let nx=ay*bz-az*by,ny=az*bx-ax*bz,nz=ax*by-ay*bx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+      for(let v=0;v<3;v++){const i=f+v*3;N[i]=nx;N[i+1]=ny;N[i+2]=nz;
+        if(softs[i/3]){const k=key(i);let a=acc.get(k);if(!a){a=[0,0,0];acc.set(k,a)}a[0]+=nx;a[1]+=ny;a[2]+=nz}}}
+    for(let i=0;i<points.length;i+=3)if(softs[i/3]){const a=acc.get(key(i)),l=Math.hypot(a[0],a[1],a[2])||1;N[i]=a[0]/l;N[i+1]=a[1]/l;N[i+2]=a[2]/l}
+    geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
     const mesh=new THREE.Mesh(geo,material);
     mesh.castShadow=true;bone.add(mesh);
   }
@@ -77,12 +99,13 @@ export function makeFighter(o){
   const sh=[],el=[],hand=[],th=[],kn=[],tails=[];
   const {armor,cloth,skin,trim,eye}=o;
   const metal=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.48,metalness:.27});
-  const flare={value:0};
+  const flare={value:0},rimC={value:new THREE.Color(o.aura).lerp(new THREE.Color(1,1,1),.3).multiplyScalar(.9)};
   metal.onBeforeCompile=s=>{
-    s.uniforms.flare=flare;
+    s.uniforms.flare=flare;s.uniforms.rimC=rimC;
     s.vertexShader='attribute float glow; varying float vGlow;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvGlow=glow;');
-    s.fragmentShader='uniform float flare; varying float vGlow;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vColor.rgb*(.18+vGlow)+vec3(flare);');
+    // contorno luminoso del colore dell'aura: stacca il personaggio dallo sfondo
+    s.fragmentShader='uniform float flare; uniform vec3 rimC; varying float vGlow;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\nfloat rimF=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),3.2);\ntotalEmissiveRadiance+=vColor.rgb*(.18+vGlow)+vec3(flare)+rimC*rimF;');
   };
   const width=heavy?.39:titan?.35:.28;
   const waist=sculpt(hips,metal);
@@ -186,5 +209,5 @@ export function makeFighter(o){
   const aura=new THREE.Sprite(new THREE.SpriteMaterial({map:dotTex,color:o.aura,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
   aura.scale.set(3.2*sc,4.2*sc,1);aura.position.set(0,1.16*sc,-.61*sc);g.add(aura);
   const light=new THREE.PointLight(o.aura,0,12*sc,1.6);light.position.set(0,1.4*sc,-.75*sc);g.add(light);
-  return {g,body,hips,spine,head,sh,el,hand,th,kn,aura,light,halo,tails,flare,sc};
+  return {g,body,hips,spine,head,sh,el,hand,th,kn,aura,light,halo,tails,flare,rimC,sc};
 }

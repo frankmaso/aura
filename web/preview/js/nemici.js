@@ -22,12 +22,12 @@ function applyPose(m,p,k){const L=(a,b)=>lerp(a,b,k);
 
 export const AVVERSARI={
   vesk:{nome:'Vesk il Predone',sub:'Veloce e sfuggente: para le raffiche, colpiscilo quando si ferma',hp:150,style:'scout',skin:0x357772,armor:0x26bcb4,cloth:0x101b30,trim:0xff9f37,eye:0xffeb68,aura:0xff7720,beam:0xffa040,
-    near:6,far:23,scale:1.18,speed:1.3,volley:[3,6],gap:.28,blastV:42,dmg:6,beamP:.25,push:.5,dodge:.45,beamDmg:24},
+    near:6,far:19,scale:1.18,speed:1.3,volley:[3,6],gap:.28,blastV:42,dmg:6,beamP:.25,push:.5,dodge:.45,beamDmg:24},
   kragor:{nome:'Kragor il Colosso',sub:'Forte e implacabile: vinci gli scontri di onde',hp:280,style:'crusher',skin:0x783c50,armor:0xbf2738,cloth:0x221628,trim:0xffb94c,eye:0xff62ee,aura:0xc02aff,beam:0xd04aff,
-    near:8,far:28,scale:1.65,speed:.85,volley:[2,4],gap:.45,blastV:36,dmg:9,beamP:.5,push:.78,dodge:.15,beamDmg:32,sky:true},
+    near:8,far:23,scale:1.65,speed:.85,volley:[2,4],gap:.45,blastV:36,dmg:9,beamP:.5,push:.78,dodge:.15,beamDmg:32,sky:true},
   titan:{nome:'Titano Galattico',sub:'Schiva le raffiche da vicino. Quando arretra, preparati alla sfera.',hp:440,
     style:'titan',skin:0x634cb5,armor:0xd5e9ff,cloth:0x161039,trim:0xffb635,eye:0x39faff,aura:0x5347ff,beam:0x39dfff,
-    near:12,far:39,scale:3.25,speed:1.05,volley:[3,4],gap:.4,blastV:38,dmg:10,beamP:.55,push:.9,dodge:.08,beamDmg:34,sky:true}};
+    near:12,far:33,scale:3.25,speed:1.05,volley:[3,4],gap:.4,blastV:38,dmg:10,beamP:.55,push:.9,dodge:.08,beamDmg:34,sky:true}};
 
 export class Fighter{
   constructor(ctx,key){const o=AVVERSARI[key];this.o=o;this.key=key;this.ctx=ctx;this.m=makeFighter(o);ctx.scene.add(this.m.g);
@@ -153,8 +153,8 @@ export class Fighter{
     applyPose(m,POSE[pose],1-Math.exp(-dt*(pose==='hurt'?14:7)));
     m.body.position.y=Math.sin(this.clock*2.4)*.05*o.scale;
     // aura viva
-    const ai=(this.state==='charge'||this.state==='beam'||this.state==='sky'?1.6:1)*(this.phase2?1.4:1)*(this.alive?1:0);m.aura.material.opacity=lerp(m.aura.material.opacity,.35*ai+(this.flash>0?.32:0),.2);
-    m.light.intensity=5*o.scale*o.scale*ai;
+    const ai=(this.state==='charge'||this.state==='beam'||this.state==='sky'?1.6:1)*(this.phase2?1.4:1)*(this.alive?1:0);m.aura.material.opacity=lerp(m.aura.material.opacity,(.2*ai+(this.flash>0?.22:0))/Math.max(1,o.scale*.6),.2);
+    m.light.intensity=3*o.scale*ai;
     m.flare.value=Math.max(0,this.flash)*2;
     if(m.halo){
       m.halo.rotation.z+=dt*(this.phase2?1.4:.38);
